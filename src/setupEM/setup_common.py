@@ -215,6 +215,28 @@ def _read_substrate_variables(filename):
         return None
 
 
+def _layer_text(layernum):
+    """A stackup layer's GDS layer for display: "126", or "68/20" for a layer with a Datatype (gds2palace 0.13.0)."""
+    return stackup_reader.layer_text(layernum) if hasattr(stackup_reader, "layer_text") else str(layernum)
+
+
+def stackup_gds_layer_numbers(metals_list):
+    """GDS layer numbers used by the stackup layers (without the datatype of a layer with a Datatype)."""
+    if not metals_list:
+        return set()
+    if hasattr(stackup_reader, "split_layer_id"):
+        return {stackup_reader.split_layer_id(n)[0] for n in metals_list.getlayernumbers()}
+    return set(metals_list.getlayernumbers())
+
+
+class _OverrideChoiceCombo(QComboBox):
+    """Choice of an override value from a Variable's List; ignores the mouse wheel, so scrolling the table
+       doesn't change it (as stackupEditor's NoScrollComboBox)."""
+
+    def wheelEvent(self, event):
+        event.ignore()
+
+
 def _format_resolved_variable_value(value):
     """Format a resolved Variable value (float or str) as plain text - a whole-number
        float (e.g. 200.0) is shown without a trailing ".0", matching how such values are
@@ -873,8 +895,8 @@ class FileInputTab(QWidget):
         self.variable_overrides_label = QLabel("Override stackup Variables:")
         self.variable_overrides_layout.addWidget(self.variable_overrides_label)
         self.variable_overrides_table = QTableWidget()
-        self.variable_overrides_table.setColumnCount(3)
-        self.variable_overrides_table.setHorizontalHeaderLabels(["Variable", "XML value", "Override value"])
+        self.variable_overrides_table.setColumnCount(4)
+        self.variable_overrides_table.setHorizontalHeaderLabels(["Variable", "XML value", "Override value", "Allowed values"])
         self.variable_overrides_table.horizontalHeaderItem(2).setTextAlignment(Qt.AlignLeft | Qt.AlignVCenter)
         self.variable_overrides_table.verticalHeader().setVisible(False)
         self.variable_overrides_table.setEditTriggers(
@@ -884,6 +906,7 @@ class FileInputTab(QWidget):
         variable_overrides_header.setSectionResizeMode(0, QHeaderView.ResizeMode.ResizeToContents)
         variable_overrides_header.setSectionResizeMode(1, QHeaderView.ResizeMode.ResizeToContents)
         variable_overrides_header.setSectionResizeMode(2, QHeaderView.ResizeMode.Stretch)
+        variable_overrides_header.setSectionResizeMode(3, QHeaderView.ResizeMode.ResizeToContents)
         _variable_row_height = QFontMetrics(self.variable_overrides_table.font()).lineSpacing() + 10
         self.variable_overrides_table.setFixedHeight(_variable_row_height * 6)  # header + ~5 rows, then scroll
         self.variable_overrides_table.itemChanged.connect(self._on_variable_override_item_changed)
@@ -1031,6 +1054,23 @@ class FileInputTab(QWidget):
         new_height = max(min_height, min(measuring_doc.size().height() + 6, max_height))
         self.XML_description_label.setFixedHeight(int(new_height))
 
+    def update_purpose_hint(self, metals_list):
+        """Next to the datatype field: which stackup layers have their own Datatype (gds2palace 0.13.0) and are
+           read from it, whatever the field says."""
+        default = " (comma-separated, default 0)"
+        own = []
+        if metals_list is not None and hasattr(metals_list, "get_layer_datatypes"):
+            own = [f"{name} {number}/{datatype}" for name, (number, datatype) in metals_list.get_layer_datatypes().items()
+                   if datatype is not None]
+        if not own:
+            self.purpose_label2.setText(default)
+            self.purpose_label2.setToolTip("")
+            return
+        shown = ", ".join(own[:3]) + (", ..." if len(own) > 3 else "")
+        self.purpose_label2.setText(f"{default}; the stackup sets the datatype of {len(own)} layer(s): {shown}")
+        self.purpose_label2.setToolTip("These stackup layers have a Datatype and are read from it:" + chr(10)
+                                       + chr(10).join(own))
+
     def update_variable_overrides_grid(self, filename):
         # re-populates from scratch every time - no attempt to preserve in-progress,
         # not-yet-saved edits across a file switch, matching how the description label
@@ -1049,6 +1089,14 @@ class FileInputTab(QWidget):
             return
 
         persisted_overrides = self.MainWindow.saved_values.get("variable_overrides") or {}
+        # allowed values (gds2palace 0.13.0 and newer): resolve Min/Max expressions with the file's values;
+        # a value outside them is reported by read_XML(), so the check's own exit is ignored here
+        if hasattr(variables, "check_allowed_values"):
+            with contextlib.redirect_stdout(io.StringIO()):
+                try:
+                    variables.check_allowed_values()
+                except SystemExit:
+                    pass
         # populating the table below fires itemChanged for every cell just like a real user
         # edit would - block it here so the live-update handler doesn't re-enter read_XML()
         # (and its own call back into this same method) while this method is still running.
@@ -1066,10 +1114,28 @@ class FileInputTab(QWidget):
                 xml_item = QTableWidgetItem(xml_value_text)
                 xml_item.setFlags(xml_item.flags() & ~Qt.ItemFlag.ItemIsEditable)
                 override_item = QTableWidgetItem(override_text)
+                allowed_text = var.allowed_values_text() if hasattr(var, "allowed_values_text") else ""
+                allowed_item = QTableWidgetItem(allowed_text)
+                allowed_item.setFlags(allowed_item.flags() & ~Qt.ItemFlag.ItemIsEditable)
+                description = getattr(var, "description", "")
+                for item in (name_item, xml_item, override_item, allowed_item):
+                    if description or allowed_text:
+                        item.setToolTip("\n".join(t for t in (description, f"Allowed: {allowed_text}" if allowed_text else "") if t))
 
                 self.variable_overrides_table.setItem(row, 0, name_item)
                 self.variable_overrides_table.setItem(row, 1, xml_item)
                 self.variable_overrides_table.setItem(row, 2, override_item)
+                self.variable_overrides_table.setItem(row, 3, allowed_item)
+                options = getattr(var, "list_values", [])
+                if options:
+                    # a list of allowed values: pick one; the choice is written into the override item underneath,
+                    # which keeps the usual change handling (itemChanged) and get_variable_overrides()
+                    combo = _OverrideChoiceCombo()
+                    combo.addItems(options if override_text in options else [override_text] + options)
+                    combo.setCurrentText(override_text)
+                    combo.setToolTip(override_item.toolTip())
+                    combo.currentTextChanged.connect(lambda text, item=override_item: item.setText(text))
+                    self.variable_overrides_table.setCellWidget(row, 2, combo)
         finally:
             self.variable_overrides_table.blockSignals(False)
         self.variable_overrides_container.setVisible(True)
@@ -1399,7 +1465,7 @@ def default_stackup_metal_label(metal, material, is_sheet):
 
 # ---------- POP UP WINDOW TO SHOW STACKUP ------------------
 
-def _build_dielectric_tooltip(dielectric, overlap_partner_names=None):
+def _build_dielectric_tooltip(dielectric, overlap_partner_names=None, priority_notes=None):
     tooltip = (
         f"{dielectric.name}\n"
         f"Type: Dielectric\n"
@@ -1408,17 +1474,23 @@ def _build_dielectric_tooltip(dielectric, overlap_partner_names=None):
         f"Zmax: {dielectric.zmax:.4f} µm\n"
         f"Thickness: {dielectric.thickness:.4f} µm"
     )
+    if getattr(dielectric, "priority", 0):
+        # where dielectrics overlap, the higher Priority wins (gds2palace stackup reader 1.11.0)
+        tooltip += f"\nPriority: {dielectric.priority}"
     if overlap_partner_names:
         # see dielectric_layers_list.find_z_overlap_pairs() / InteractiveRegionItem's
         # always-on red dashed outline - names exactly what this slab conflicts with,
         # so clicking the highlighted shape immediately explains why it's highlighted
         tooltip += "\n⚠ Overlaps: " + ", ".join(overlap_partner_names)
+    for note in priority_notes or []:
+        # an overlap with another dielectric of different Priority: which one keeps the overlap
+        tooltip += "\n" + note
     return tooltip
 
 
 def _build_layer_tooltip(metal):
     lines = [
-        f"{metal.name} (GDSII layer {metal.layernum})",
+        f"{metal.name} (GDSII layer {_layer_text(metal.layernum)})",
         f"Type: {metal.type.capitalize()}",
         f"Material: {metal.material}",
         f"Zmin: {metal.zmin:.4f} µm",
@@ -1426,6 +1498,9 @@ def _build_layer_tooltip(metal):
     ]
     if not metal.is_sheet:
         lines.append(f"Thickness: {metal.thickness:.4f} µm")
+        if getattr(metal, "priority", 0):
+            # where volumes overlap, the higher Priority wins (gds2palace stackup reader 1.11.0)
+            lines.append(f"Priority: {metal.priority}")
     return "\n".join(lines)
 
 
@@ -1621,6 +1696,49 @@ def compute_stackup_layout(materials_list, dielectrics_list, metals_list, width,
         overlap_partners_by_name.setdefault(a.name, []).append(b.name)
         overlap_partners_by_name.setdefault(b.name, []).append(a.name)
 
+    # dielectrics that overlap with a different Priority (an intended overlap, the higher one keeps it, e.g. a
+    # die inside mold compound): both show their Priority in the label, and the tooltip names the winner
+    priority_notes_by_name = {}
+    find_priority_pairs = getattr(dielectrics_list, "find_priority_overlap_pairs", None)
+    for winner, loser in (find_priority_pairs() if find_priority_pairs is not None else []):
+        priority_notes_by_name.setdefault(winner.name, []).append(
+            f"Overlaps {loser.name}: {winner.name} keeps the overlap (higher Priority)")
+        priority_notes_by_name.setdefault(loser.name, []).append(
+            f"Overlaps {winner.name}: {winner.name} keeps the overlap (higher Priority)")
+
+    # A layer whose zmin is in the z range of two overlapping dielectrics is registered in both
+    # (register_metals_inside()). It is drawn once: in the dielectric its Reference chain starts from, else in
+    # the one with the highest Priority. With equal Priority (an overlap marked as a problem) it stays in both.
+    def _reference_root(metal):
+        seen = set()
+        name = getattr(metal, "reference", None)
+        while name and name not in seen:
+            seen.add(name)
+            layer = metals_list.getbylayername(name)
+            if layer is None:
+                return name   # a Dielectric's name
+            name = getattr(layer, "reference", None)
+        return None
+
+    holders_by_metal = {}
+    for dielectric in dielectrics_source:
+        for metal in dielectric.metals_inside:
+            holders_by_metal.setdefault(id(metal), []).append(dielectric)
+
+    def planar_metals_shown(dielectric):
+        shown = []
+        for metal in dielectric.get_planar_metals_inside():
+            holders = holders_by_metal.get(id(metal), [dielectric])
+            if len(holders) > 1:
+                root = _reference_root(metal)
+                if any(holder.name == root for holder in holders):
+                    if dielectric.name != root:
+                        continue
+                elif getattr(dielectric, "priority", 0) < max(getattr(h, "priority", 0) for h in holders):
+                    continue
+            shown.append(metal)
+        return shown
+
     # utility: flip y to have y=0 at bottom
     def flipy(y):
         return height - y
@@ -1727,11 +1845,13 @@ def compute_stackup_layout(materials_list, dielectrics_list, metals_list, width,
     # sits in the file - so reordering it there (e.g. Move Up/Down in the Dielectric
     # Stack tab) must not change where it's drawn here, even though it does change
     # dielectrics_list.dielectrics' own array order
-    dielectrics_bottom_up = sorted(dielectrics_source, key=lambda d: d.zmin)
+    # dielectrics that start at the same height (overlapping ones, e.g. a die inside mold compound): the one
+    # that reaches higher is drawn above, as it lies around and above the other
+    dielectrics_bottom_up = sorted(dielectrics_source, key=lambda d: (d.zmin, d.zmax))
     for dielectric in dielectrics_bottom_up:  # bottom up
         setPen(penBlack)
 
-        metals_inside = dielectric.get_planar_metals_inside()
+        metals_inside = planar_metals_shown(dielectric)
         # get number of unique zmin values in that list
         zmin_list = []
         for metal in metals_inside:
@@ -1789,6 +1909,8 @@ def compute_stackup_layout(materials_list, dielectrics_list, metals_list, width,
 
         if material is not None:
             material_string = dielectric_label_fn(dielectric, material)
+            if dielectric.name in priority_notes_by_name:
+                material_string += f'\nPriority {getattr(dielectric, "priority", 0)}'
         else:
             material_string = 'INVALID MATERIAL REFERENCE: ' + dielectric.material
 
@@ -1822,7 +1944,8 @@ def compute_stackup_layout(materials_list, dielectrics_list, metals_list, width,
             "key": dielectric.name,
             "rect": QRectF(xmin, flipy(y), w, -h).normalized(),
             "ref": dielectric,
-            "tooltip": _build_dielectric_tooltip(dielectric, overlap_partners_by_name.get(dielectric.name)),
+            "tooltip": _build_dielectric_tooltip(dielectric, overlap_partners_by_name.get(dielectric.name),
+                                                 priority_notes_by_name.get(dielectric.name)),
             "chiplet_id": entry_chiplet_id(dielectric),
             "has_overlap": dielectric.name in overlap_partners_by_name,
         })
@@ -1834,7 +1957,7 @@ def compute_stackup_layout(materials_list, dielectrics_list, metals_list, width,
             stored_y = np.append(stored_y, y + h)
 
         # get metals inside this dielectric
-        metals_inside = dielectric.get_planar_metals_inside()
+        metals_inside = planar_metals_shown(dielectric)
         # height for one dielectric segment including one metal is part_height
         if len(metals_inside) > 0:
 
@@ -2034,7 +2157,7 @@ def compute_stackup_layout(materials_list, dielectrics_list, metals_list, width,
                                fill_layer.name)
                     same_range_entries.append((same_x, same_w, interactive_entries[-1]))
 
-                name_string = f"{metal.name} ({metal.layernum})"
+                name_string = f"{metal.name} ({_layer_text(metal.layernum)})"
                 if crowded:
                     # narrow slot: give up detail until the text fits - the material
                     # label first, then the layer number, then shorten the name itself.
@@ -2056,7 +2179,7 @@ def compute_stackup_layout(materials_list, dielectrics_list, metals_list, width,
                                 member_label = 'PEC (ideal conductor)'
                             else:
                                 member_label = 'INVALID MATERIAL REFERENCE: ' + member.material
-                            member_name = f"{member.name} ({member.layernum})"
+                            member_name = f"{member.name} ({_layer_text(member.layernum)})"
                             if _text_width(member_name) > available:
                                 level = 2
                             elif _text_width(member_name) + _text_width(member_label) > available:
@@ -2588,7 +2711,7 @@ def compute_stackup_layout(materials_list, dielectrics_list, metals_list, width,
                 # label near the via's upper end (baseline one text height below the top
                 # edge); a box too short for that keeps it near the lower end, as before
                 drawTextAt(xvia + 5, flipy(y1 + max(h - VIA_LABEL_TOP_OFFSET, 5)),
-                           f"{metal.name} ({metal.layernum})" + label_suffix)
+                           f"{metal.name} ({_layer_text(metal.layernum)})" + label_suffix)
 
     return draw_calls, interactive_entries
 
@@ -5295,6 +5418,8 @@ class MainWindowBase(QMainWindow):
                     "filled_metals": "filled_metals",
                     "fill_factor_correction": "fill_factor_correction",
                     "iterative": "iterative",
+                    # Elmer thermal: heat flux and temperature gradient in the result file
+                    "heat_flux_output": "heat_flux_output",
                     "complex_coarse_solve": "complex_coarse_solve",
                     "solver_maxits": "solver_maxits",
                     "solver_tol": "solver_tol",
@@ -6130,6 +6255,7 @@ class MainWindowBase(QMainWindow):
         "complex_coarse_solve": "Complex coarse solve", "iterative": "Solver",
         "boundary": "Boundary conditions", "margin": "Dielectric oversize",
         "air_around": "Air layer", "ELMER_MPI_THREADS": "Multithreading",
+        "heat_flux_output": "Heat flux output",
     }
 
     # look of a field the script sets: the app's own field styles (e.g. the light
@@ -6753,6 +6879,7 @@ class MainWindowBase(QMainWindow):
             self.update_target_layer_choices(self.metals_list)
             self.file_tab.update_XML_description(filename)
             self.file_tab.update_variable_overrides_grid(filename)
+            self.file_tab.update_purpose_hint(metals_list)
             # keep an open Stackup Preview popup in sync - it otherwise reads
             # this data only once at construction and would silently go stale
             # if the stackup is reloaded (e.g. a different model/settings file
@@ -6904,7 +7031,8 @@ class MainWindowBase(QMainWindow):
             return None
         layernum = int(dielectric.gdsboundary)
         metal = self.metals_list.getbylayernumber(layernum) if self.metals_list is not None else None
-        return metal.name if metal is not None else f"Layer {layernum}"
+        # the same name as the layout preview gives a layer without a stackup layer (68/5 with a datatype)
+        return metal.name if metal is not None else f"Layer {stackup_reader.layer_text(layernum)}"
 
     def _forward_layout_selection_to_stackup(self, layernum):
         """Slot for LayoutPreviewWindow.layerSelected - mirrors a layer

@@ -53,7 +53,7 @@ except ImportError:     # an older gds2palace
 # rather than imported as part of the setupEM package, so relative import fails.
 if __package__ in (None, ""):
     from setup_common import (
-        EDIT_STYLE_OPTIONAL, EDIT_STYLE_REQUIRED, COMBO_STYLE_REQUIRED, COMBO_STYLE_OPTIONAL,
+        stackup_gds_layer_numbers, EDIT_STYLE_OPTIONAL, EDIT_STYLE_REQUIRED, COMBO_STYLE_REQUIRED, COMBO_STYLE_OPTIONAL,
         FileDropLineEdit, FileInputTab, PythonHighlighter, CodeEditor,
         VectorWidget, PopUpWindow, CreateModelTabBase, MainWindowBase, RefinedCellsizeOverrideDialog,
         MarginSidesDialog, margin_from_saved, margin_to_saved,
@@ -66,10 +66,10 @@ if __package__ in (None, ""):
         device_temperatures, format_temperature_table, read_thermal_map, write_temperatures_csv
     from script_model import ScriptModel
     from cli_common import add_version_argument, start_file_errors
-    from script_writer import thermal_script_text
+    from script_writer import thermal_script_text, THERMAL_HEAT_FLUX_OUTPUT
 else:
     from .setup_common import (
-        EDIT_STYLE_OPTIONAL, EDIT_STYLE_REQUIRED, COMBO_STYLE_REQUIRED, COMBO_STYLE_OPTIONAL,
+        stackup_gds_layer_numbers, EDIT_STYLE_OPTIONAL, EDIT_STYLE_REQUIRED, COMBO_STYLE_REQUIRED, COMBO_STYLE_OPTIONAL,
         FileDropLineEdit, FileInputTab, PythonHighlighter, CodeEditor,
         VectorWidget, PopUpWindow, CreateModelTabBase, MainWindowBase, RefinedCellsizeOverrideDialog,
         MarginSidesDialog, margin_from_saved, margin_to_saved,
@@ -82,7 +82,7 @@ else:
         device_temperatures, format_temperature_table, read_thermal_map, write_temperatures_csv
     from .script_model import ScriptModel
     from .cli_common import add_version_argument, start_file_errors
-    from .script_writer import thermal_script_text
+    from .script_writer import thermal_script_text, THERMAL_HEAT_FLUX_OUTPUT
 
 
 '''
@@ -450,7 +450,7 @@ class PortsTab(QWidget):
         """
         layer_min, layer_max = self._port_layer_range()
         gds_layers = self.MainWindow.get_gds_layers_in_range(layer_min, layer_max)
-        xml_layers = set(self.MainWindow.metals_list.getlayernumbers()) if self.MainWindow.metals_list else set()
+        xml_layers = stackup_gds_layer_numbers(self.MainWindow.metals_list)
         excluded = xml_layers | self._used_source_layers()
         return next_available_source_layer(gds_layers, excluded, start=layer_min)
 
@@ -562,6 +562,8 @@ class PortsTab(QWidget):
 
         # clear previous thermal objects
         thermal_objects.objects.clear()
+        thermal_objects.layers.clear()
+        rows_by_layer = {}  # GDSII layer -> table row (1-based) that uses it
         # loop over rows in ports table
         for row in range(self.thermalobjectslist.rowCount()):
             testvalue = self.thermalobjectslist.item(row, 0)
@@ -581,6 +583,16 @@ class PortsTab(QWidget):
                     except Exception:
                         QMessageBox.warning(self, "Error", "Invalid input in row " + str(row+1))
                         return False
+                    # a heat source or boundary is found by its GDSII layer: a second one on the same layer would
+                    # be left out of the model
+                    if source_layer_num in rows_by_layer:
+                        QMessageBox.warning(self, "Error",
+                                            f"Rows {rows_by_layer[source_layer_num]} and {row+1} both use GDSII layer "
+                                            f"{source_layer_num}.\n\nEach heat source and each constant temperature "
+                                            "boundary needs its own GDSII layer. Draw the second shape on another "
+                                            "layer, also where both have the same outline.")
+                        return False
+                    rows_by_layer[source_layer_num] = row + 1
                     # create port
                     if "SOURCE" in thermaltype.upper():
                         thermal_objects.add_heatsource(simulation_setup.heatsource(
@@ -752,6 +764,21 @@ class MeshTab(QWidget):
         self.solver_layout.addStretch()
         self.Elmer_layout.addLayout(self.solver_layout)
 
+        # settings['heat_flux_output']: only shown when the installed gds2palace knows it (0.13.0 and newer)
+        self.heat_flux_layout = QHBoxLayout()
+        self.heat_flux_label = QLabel("Result output")
+        self.heat_flux_label.setFixedWidth(label_width)
+        self.heat_flux_layout.addWidget(self.heat_flux_label)
+        self.heat_flux_checkbox = QCheckBox("Heat flux and temperature gradient")
+        self.heat_flux_checkbox.setToolTip(
+            "Also write the heat flux (W/m²) and the temperature gradient (K/m) to the result file, per body:\n"
+            "they keep their jumps at material interfaces. Costs a few seconds, the result file gets about 50 % larger.")
+        self.heat_flux_layout.addWidget(self.heat_flux_checkbox)
+        self.heat_flux_layout.addStretch()
+        self.Elmer_layout.addLayout(self.heat_flux_layout)
+        for widget in (self.heat_flux_label, self.heat_flux_checkbox):
+            widget.setVisible(THERMAL_HEAT_FLUX_OUTPUT)
+
         self.Elmer_group.setLayout(self.Elmer_layout)
         self.main_layout.addWidget(self.Elmer_group)
 
@@ -821,6 +848,11 @@ class MeshTab(QWidget):
 
         # iterative or direct solver for Elmer
         saved_values["iterative"] = "iterative" in self.solver_box.currentText()
+        # only when on, so other models keep their script unchanged
+        if THERMAL_HEAT_FLUX_OUTPUT and self.heat_flux_checkbox.isChecked():
+            saved_values["heat_flux_output"] = True
+        else:
+            saved_values.pop("heat_flux_output", None)
 
         # all saved
         return True
@@ -840,6 +872,7 @@ class MeshTab(QWidget):
             self.solver_box.setCurrentIndex(0)
         else:
             self.solver_box.setCurrentIndex(1)
+        self.heat_flux_checkbox.setChecked(bool(saved_values.get("heat_flux_output", False)))
 
 
     def _update_margin_override_button_label(self):
@@ -1017,7 +1050,9 @@ class CreateModelTab(CreateModelTabBase):
     def create_model(self):
         # Request all tabs to save values again,
         # which can do some update to saved_values
-        self.MainWindow.save_all_tabs()
+        if not self.MainWindow.save_all_tabs():
+            # a tab has shown what is wrong; a model from half-read input would e.g. lack a heat source or boundary
+            return
 
         # a boundary without a target layer (the placeholder of a thermal export) has no height to mesh at
         missing_target = [o.source_layernum for o in thermal_objects.objects
@@ -1098,9 +1133,12 @@ class CreateModelTab(CreateModelTabBase):
             # it's sticky on the QProcess instance. If that leftover directory no
             # longer exists, Windows' CreateProcess refuses to launch ANY process,
             # even python_exe given by absolute path here, and QProcess reports it
-            # as the generic FailedToStart. Reset it so this launch never depends on
+            # as the generic FailedToStart. Set it explicitly so this launch never depends on
             # what a previous, unrelated action last pointed it at.
-            self.process.setWorkingDirectory("")
+            # Run it in the script's own folder: GdsFile / SubstrateFile in the script
+            # are relative to it. Otherwise Python inherits setupEM's cwd, which is
+            # unrelated when setupEM was launched from the KLayout plug-in.
+            self.process.setWorkingDirectory(os.path.dirname(os.path.abspath(pymodel_filename)))
             self.process.start(python_exe, self.model_launch_args(pymodel_filename))
 
 
@@ -1492,14 +1530,40 @@ def thermal_conductivity_to_color(thermalcond, alpha=DIELECTRIC_ALPHA):
 # Kelvin, that one a conductivity ceiling in W/(m*K).
 THERMAL_TABLE_REFERENCE_TEMPERATURE_K = 300.0
 
+def _directional_thermal(material):
+    """(lateral, vertical) thermal_conductivity_spec of a material whose thermal conductivity differs by
+    direction (ThermalConductivity.xy/.z in the stackup), else None."""
+    specs = getattr(material, "thermal_xyz", None)
+    if specs is None or not material.thermal_is_directional():
+        return None
+    return specs[0], specs[2]
+
+
+def _table_value_at_reference(table):
+    points = sorted(table.points)
+    if len(points) == 1:
+        return points[0][1]
+    temps = [p[0] for p in points]
+    values = [p[1] for p in points]
+    interp = interp1d(temps, values, bounds_error=False, fill_value=(values[0], values[-1]))
+    return float(interp(THERMAL_TABLE_REFERENCE_TEMPERATURE_K))
+
+
 def _thermal_conductivity_for_color(material):
     """The effective thermalcond (W/(m*K)) to color `material` by: its own
     scalar value, or - for a temperature-dependent table
     (thermaltablename set) - the table's value at/near room temperature,
     linearly interpolated and clamped to the table's own range (never
-    extrapolated beyond the measured points)."""
+    extrapolated beyond the measured points). A material whose conductivity
+    differs by direction is colored by its vertical (z) value."""
     if material is None:
         return None
+    directional = _directional_thermal(material)
+    if directional is not None:
+        vertical = directional[1]
+        if vertical.is_table():
+            return _table_value_at_reference(vertical.table) if vertical.table is not None and vertical.table.points else None
+        return vertical.value
     if material.thermaltablename and material.thermaltable is not None and material.thermaltable.points:
         points = sorted(material.thermaltable.points)
         if len(points) == 1:
@@ -1510,6 +1574,21 @@ def _thermal_conductivity_for_color(material):
                            fill_value=(values[0], values[-1]))
         return float(interp(THERMAL_TABLE_REFERENCE_TEMPERATURE_K))
     return material.thermalcond
+
+
+def _thermal_conductivity_label(material):
+    """Stackup preview label: 'κ=table' for a temperature-dependent table
+    (thermaltablename set, for dielectrics, metals and vias alike), else
+    the scalar thermalcond."""
+    if material is None:
+        return ""
+    directional = _directional_thermal(material)
+    if directional is not None:
+        lateral, vertical = (("table" if spec.is_table() else f"{spec.value:.1f}") for spec in directional)
+        return f"κ xy={lateral}, z={vertical}"
+    if material.thermaltablename:
+        return "κ=table"
+    return f'κ={material.thermalcond:.1f}'
 
 
 class ThermalConductivityLegend(QWidget):
@@ -1719,6 +1798,7 @@ class MainWindow(MainWindowBase):
         "meshsize_max": ("mesh_tab", ["cells_maxsize_edit"]),
         "margin": ("mesh_tab", ["margins_edit", "margin_override_btn"]),
         "iterative": ("mesh_tab", ["solver_box"]),
+        "heat_flux_output": ("mesh_tab", ["heat_flux_checkbox"]),
     }
 
     def preserve_objects(self):
@@ -1779,24 +1859,16 @@ class MainWindow(MainWindowBase):
         return ThermalConductivityLegend()
 
     def stackup_dielectric_label(self, dielectric, material):
-        if material.thermaltablename == "":
-            material_string  = f'κ={material.thermalcond:.1f}'
-        else:
-            material_string = "κ=table"
-        return material_string
+        return _thermal_conductivity_label(material)
 
     def stackup_metal_label(self, metal, material, is_sheet):
         if is_sheet:
             return ""
         else:
-            return f'κ={material.thermalcond:.1f}'
+            return _thermal_conductivity_label(material)
 
     def stackup_via_label_suffix(self, metal, material):
-        if material is not None:
-            kappa_string = f'κ={material.thermalcond:.1f}'
-        else:
-            kappa_string = ""
-        return "   " + kappa_string
+        return "   " + _thermal_conductivity_label(material)
 
 
 def parse_python_thermal_definitions (file_path):

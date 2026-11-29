@@ -36,13 +36,18 @@ $ constanttemp_201 = 3
 """
 
 
-def write_raw_vtu(path):
-    """An Elmer-style .vtu: all arrays in one <AppendedData encoding="raw"> block, each with a UInt32 byte count."""
+def write_raw_vtu(path, flux_arrays_first=False):
+    """An Elmer-style .vtu: all arrays in one <AppendedData encoding="raw"> block, each with a UInt32 byte count.
+    flux_arrays_first: with "temperature flux" and "temperature grad" (gds2palace heat_flux_output) before the
+    temperature, so the temperature array must be found by its name, not by "temp" in it."""
     connectivity = np.array([n for _, nodes, _ in CELLS for n in nodes], dtype=np.int32)
     offsets = np.cumsum([len(nodes) for _, nodes, _ in CELLS]).astype(np.int32)
     types = np.array([t for t, _, _ in CELLS], dtype=np.uint8)
     ids = np.array([i for _, _, i in CELLS], dtype=np.int32)
-    arrays = [("PointData", 'type="Float64" Name="temperature" NumberOfComponents="1"', TEMPERATURE),
+    vectors = np.full((len(POINTS), 3), 1e9)       # far above any temperature: picked as one, they would show
+    flux = [("PointData", f'type="Float64" Name="temperature {name}" NumberOfComponents="3"', vectors.ravel())
+            for name in ("flux", "grad")] if flux_arrays_first else []
+    arrays = flux + [("PointData", 'type="Float64" Name="temperature" NumberOfComponents="1"', TEMPERATURE),
               ("CellData", 'type="Int32" Name="GeometryIds"', ids),
               ("Points", 'type="Float64" NumberOfComponents="3"', POINTS.ravel()),
               ("Cells", 'type="Int32" Name="connectivity"', connectivity),
@@ -63,11 +68,11 @@ def write_raw_vtu(path):
         f.write(header.encode() + blob + b"\n</AppendedData>\n</VTKFile>\n")
 
 
-def make_result(run_path):
+def make_result(run_path, flux_arrays_first=False):
     os.makedirs(os.path.join(run_path, "mesh"))
     with open(os.path.join(run_path, "mesh", "mesh.names"), "w") as f:
         f.write(NAMES)
-    write_raw_vtu(os.path.join(run_path, "thermal_results_t0001.vtu"))
+    write_raw_vtu(os.path.join(run_path, "thermal_results_t0001.vtu"), flux_arrays_first)
 
 
 THERMAL = [{"type": "source", "source_layernum": 205, "power": 0.1, "target_layername": "Activ"},
@@ -88,6 +93,66 @@ def test_source_temperatures(tmp_path):
     assert list(temperatures) == [205], "a source without tetrahedra (202) has no temperature"
     t_mean, t_max = temperatures[205]
     assert t_mean == pytest.approx(T_MEAN) and t_max == 400.0
+
+
+def test_source_temperatures_of_a_prism_mesh(tmp_path, monkeypatch):
+    """gds2palace's extruded thermal mesh (thermal_mesh='extruded') has prisms (VTK 13), not tetrahedra"""
+    prism = np.array([[0, 0, 0], [2, 0, 0], [0, 2, 0], [0, 0, 1], [2, 0, 1], [0, 2, 1]], dtype=np.float64)
+    monkeypatch.setattr(sys.modules[__name__], "POINTS", np.vstack([prism, prism + [5, 0, 0]]) * 1e-6)
+    # source_205: 300 K at the bottom, 330 K at the top, linear in between: the mean is 315 K
+    monkeypatch.setattr(sys.modules[__name__], "TEMPERATURE", np.array([300.0] * 3 + [330.0] * 3 + [305.0] * 6))
+    monkeypatch.setattr(sys.modules[__name__], "CELLS", [(13, [0, 1, 2, 3, 4, 5], 3), (13, [6, 7, 8, 9, 10, 11], 1),
+                                                         (5, [3, 4, 5], 3)])
+    run = str(tmp_path / "run")
+    make_result(run)
+    t_mean, t_max = thermal_results.source_temperatures(run)[205]
+    assert t_mean == pytest.approx(315.0) and t_max == 330.0
+
+
+def test_temperature_key_is_not_flux_or_gradient():
+    keys = ["temperature flux", "temperature grad", "temperature loads", "temperature", "GeometryIds"]
+    assert thermal_results.temperature_key(keys) == "temperature"
+    assert thermal_results.temperature_key(["Temperature"]) == "Temperature"
+    assert thermal_results.temperature_key(["temperature flux", "temperature grad"]) is None
+    assert thermal_results.is_temperature_array("temperature")
+    assert not thermal_results.is_temperature_array("temperature flux")
+
+
+def test_source_temperatures_with_heat_flux_output(tmp_path):
+    """gds2palace heat_flux_output: two more arrays whose names start with "temperature"."""
+    run = str(tmp_path / "run")
+    make_result(run, flux_arrays_first=True)
+    t_mean, t_max = thermal_results.source_temperatures(run)[205]
+    assert t_mean == pytest.approx(T_MEAN) and t_max == 400.0
+    x, y, z = thermal_results.find_max_temperature_location(run)
+    assert (x, y, z) == pytest.approx((0, 0, 0)), "a node of tet A (400 K), not of the 1e9 vectors"
+
+
+HEATFLOW_NAMES = """Metadata for SaveScalars file: mesh/../thermal_heatflow.dat
+Elmer version: 26.2
+Variables in columns of matrix:
+   1: boundary sum: temperature loads over bc heatflow_constanttemp_202 : mpi_sum
+   2: boundary sum: temperature loads over bc heatflow_constanttemp_203 : mpi_sum
+"""
+
+
+def test_heat_flow_per_boundary(tmp_path):
+    run = str(tmp_path / "run")
+    os.makedirs(run)
+    assert thermal_results.read_heatflow(run) is None, "no file: a model from gds2palace before 0.13.0"
+    with open(os.path.join(run, "thermal_results.dat"), "w") as f:
+        f.write("   2.979973691948E+002   3.460700588622E+002\n")
+    assert "Heat flow" not in thermal_results.build_thermal_summary(run)
+    with open(os.path.join(run, "thermal_heatflow.dat"), "w") as f:
+        f.write("  -1.082133187026E+000   4.323221702750E-001\n")
+    with open(os.path.join(run, "thermal_heatflow.dat.names"), "w") as f:
+        f.write(HEATFLOW_NAMES)
+    heatflow = thermal_results.read_heatflow(run)
+    assert heatflow == [("constanttemp_202", pytest.approx(1.082133)), ("constanttemp_203", pytest.approx(-0.432322))]
+    summary = thermal_results.build_thermal_summary(run)
+    assert "GDS layer 202   : 1.082 W  (166.5 %)" in summary
+    assert "GDS layer 203   : -0.4323 W  (-66.5 %)" in summary
+    assert "Total           : 0.6498 W (= input power)" in summary
 
 
 def test_device_temperatures_and_csv(tmp_path):
@@ -161,3 +226,61 @@ def test_setupthermal_writes_temperatures(tmp_path, monkeypatch):
     win._script_dirty = False
     win._config_baseline = None
     win.close()
+
+
+def test_field_choice_shows_units():
+    """The field viewer's Field choice shows Elmer thermal arrays with their unit, but works with the plain names."""
+    from PySide6.QtWidgets import QApplication
+    QApplication.instance() or QApplication([])
+    from setupEM import field_viewer
+    names = ["temperature", "temperature flux", "temperature grad", "GeometryIds"]
+    combo = field_viewer._ArrayCombo(lambda: field_viewer._ELMER_THERMAL)
+    combo.addItems(names)
+    assert [combo.itemText(i) for i in range(combo.count())] == [
+        "temperature [K]", "temperature flux [W/m²]", "temperature grad [K/m]", "GeometryIds"]
+    combo.setCurrentText("temperature grad")
+    assert combo.currentText() == "temperature grad" and combo.currentIndex() == 2
+    palace = field_viewer._ArrayCombo(lambda: field_viewer._PALACE)
+    palace.addItems(["E_real", "temperature"])
+    assert palace.itemText(1) == "temperature", "units only for Elmer thermal results"
+
+
+def test_field_viewer_layers_from_mesh(tmp_path):
+    """Z clip: the layers are the bodies of the Elmer mesh with their z range, top down, in the slider's right-click
+    menu; a layer moves the plane to its middle and turns clipping on. Only volume cells count, not the boundary
+    triangle."""
+    from PySide6.QtWidgets import QApplication
+    QApplication.instance() or QApplication([])
+    import pyvista as pv
+    from setupEM import field_viewer
+    run = str(tmp_path / "run")
+    make_result(run)
+    vtu = os.path.join(run, "thermal_results_t0001.vtu")
+    ranges = field_viewer._body_z_ranges(pv.read(vtu), thermal_results.read_body_names(run))
+    assert ranges == [("source_205", 0.0, pytest.approx(2e-6)), ("SiO2", 0.0, pytest.approx(1e-6))]
+    assert field_viewer._body_z_ranges(pv.read(vtu), {}) == []
+
+    window = field_viewer.FieldViewerWindow(field_viewer._StandaloneMainWindow(), [vtu], "elmer_thermal",
+                                            off_screen=True)
+    try:
+        assert window.clip_slider.toolTip() == "Right-click: clip at a layer"
+
+        def actions():
+            return [a for a in window._layer_menu().actions() if not a.isSeparator()]
+
+        layers = {a.text().split()[0]: a for a in actions() if "µm" in a.text()}
+        assert list(layers) == ["source_205", "SiO2"], "top down"
+        layers["SiO2"].trigger()
+        assert window._slider_value_to_position() == pytest.approx(0.5e-6, abs=1e-11), "a layer: its middle"
+        assert window.clip_enabled_cb.isChecked()
+        # inside SiO2 (0..1 um) and source_205 (0..2 um): the thinner one is named, ticked and offered first
+        assert window.clip_position_label.text().endswith("· in SiO2 (50 %)")
+        menu = actions()
+        assert [a.text() for a in menu[:2]] == ["Top of SiO2", "Bottom of SiO2"]
+        assert [a.text().split()[0] for a in menu if a.isChecked()] == ["SiO2"]
+        menu[0].trigger()
+        assert window._slider_value_to_position() == pytest.approx(0.99e-6, abs=1e-11), "1 % inside the layer"
+        window.axis_radio_x.setChecked(True)
+        assert window._layer_menu() is None and window.clip_slider.toolTip() == "", "Z axis only"
+    finally:
+        window.close()

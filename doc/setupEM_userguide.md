@@ -33,6 +33,7 @@ Document version: 2026-10-31
 &ensp;[Differences from setupEM](#differences-from-setupem)  
 &ensp;[Thermal Sources + Boundaries tab](#thermal-sources--boundaries-tab)  
 &ensp;[Mesh tab](#mesh-tab-setupthermal)  
+&ensp;[Heat flow per boundary](#heat-flow-per-boundary-setupthermal)  
 &ensp;[Temperature per device](#temperature-per-device-setupthermal)  
 [The Stackup Editor](#the-stackup-editor)  
 &ensp;[Launching the editor](#launching-the-editor)  
@@ -73,6 +74,8 @@ Installing setupEM/setupThermal installs the gds2palace workflow automatically. 
 For the underlying workflow concepts (settings dictionary, port semantics, mesh strategy, adaptive frequency sweep, XML stackup format) in more depth than this GUI-focused guide covers, see the [gds2palace workflow user's guide](https://github.com/VolkerMuehlhaus/gds2palace_ihp_sg13g2/blob/main/doc/userguide_md_format/gds2palace_workflow_userguide.md) - setupEM/setupThermal generate exactly the kind of Python model script that guide documents by hand.
 
 ## Installation
+
+**In one step:** the install scripts of gds2palace create a Python environment with setupEM and gds2palace, install the AWS Palace solver as a ready-made container image and set up the scripts that run a Palace model. There is one for [Linux](https://github.com/VolkerMuehlhaus/gds2palace_ihp_sg13g2/tree/main/scripts/install_linux) and one for [Windows with WSL](https://github.com/VolkerMuehlhaus/gds2palace_ihp_sg13g2/tree/main/scripts/install_windows), where setupEM runs on Windows and Palace in WSL. With them, you can skip the next two sections; Elmer for thermal models is still a separate installation.
 
 ### Installing setupEM
 
@@ -168,7 +171,7 @@ Note that stackup XML files for Palace/Elmer FEM simulation differ in some detai
 
 If the chosen XML file has a `<!-- File description: ... -->` comment, it's shown as italic text right below the file path - a quick way to see what a stackup file is for without opening it.
 
-If the file also declares `<Variable>`s with plain (non-computed) values - e.g. `total_thickness`, `air_thickness` - an editable **Override stackup Variables** grid appears right below the description, listing each Variable's name, its value as declared in the XML, and an editable Override value column. Change a value there to override it for this model, without hand-editing the XML file. Variables computed from other variables (`="=expression"` values, e.g. a `bulk_thickness` derived from `total_thickness`) are not listed, since they're meant to follow whatever they're computed from, not be pinned directly.
+If the file also declares `<Variable>`s with plain (non-computed) values - e.g. `total_thickness`, `air_thickness` - an editable **Override stackup Variables** grid appears right below the description, listing each Variable's name, its value as declared in the XML, and an editable Override value column. Change a value there to override it for this model, without hand-editing the XML file. Variables computed from other variables (`="=expression"` values, e.g. a `bulk_thickness` derived from `total_thickness`) are not listed, since they're meant to follow whatever they're computed from, not be pinned directly. If a Variable declares allowed values (gds2palace 0.13.0 and newer), the **Allowed values** column shows them, e.g. `25 .. 750, step 5`, and a list of values becomes a dropdown; its description appears as tooltip. An override outside the allowed values is reported right away, with the error message of the stackup reader.
 
 Overridden values flow into the generated model script as a `variable_overrides` dict passed to `stackup_reader.read_substrate()` - see the [XML stackup format doc](https://github.com/VolkerMuehlhaus/gds2palace_ihp_sg13g2/blob/main/doc/XML_stackup_format/XML_stackup_format.md) for the underlying `<Variables>` mechanism. The grid (and the description above it) stays hidden entirely for a file that doesn't declare any Variables.
 
@@ -337,7 +340,13 @@ Once field-dump results are available, click **View fields (...)...** on the Cre
 
 <img src="./png/fieldviewer2.png" alt="3D field viewer" width="750">
 
-The built-in viewer clips the model along a single axis-aligned plane to reveal a cross-section. Find max. jumps the plane straight to the field's hotspot along the current axis, and the axis-view buttons snap the camera to standard CAD views. The Field panel picks which array to color by and lets you override the color range manually. With a log color scale, a Range dropdown (-10 to -70 dB below Max, default -70 dB) replaces the Min field. Switching to another result file or cycle keeps the selected field, and keeps the camera view, zoom and clip position if the new mesh has the same bounding box; otherwise they are reset. For a vector array, Show arrows overlays direction arrows, with the Arrow size slider controlling both their size and how densely they're packed in. With Scaled checked, arrow length and color follow the field value on the same color scale and range as the legend (arrows below the lower limit are hidden), and the arrow color swatch is not used.
+The built-in viewer clips the model along a single axis-aligned plane to reveal a cross-section. Find max. jumps the plane straight to the field's hotspot along the current axis, and the axis-view buttons snap the camera to standard CAD views. For Elmer thermal results on the Z axis, right-click the slider for the layers of the model (the bodies of the mesh, from the top down, with their z range). A layer moves the plane to its middle; the first two entries move it to the top or bottom of the layer the plane is in, 1 % of the layer thickness inside: exactly on the boundary, it would not be clear which layer's values the cut shows. The position line names the layer the plane is in, e.g. "241.500 um (Z) · in TopMetal1 (50 %)"; where a metal lies inside the oxide, the metal is named. The Field panel picks which array to color by and lets you override the color range manually. With a log color scale, a Range dropdown (-10 to -70 dB below Max, default -70 dB) replaces the Min field. Switching to another result file or cycle keeps the selected field, and keeps the camera view, zoom and clip position if the new mesh has the same bounding box; otherwise they are reset. For a vector array, Show arrows overlays direction arrows, with the Arrow size slider controlling both their size and how densely they're packed in. The dropdown next to Show arrows sets their length:
+
+- **Fixed** (default): all arrows the same length; they show direction only.
+- **Scaled**: length and color follow the field value on the same color scale and range as the legend. Arrows below the lower limit are hidden, and the arrow color swatch is not used.
+- **Log 2 decades**, **Log 3 decades**, **Log 4 decades**: length on a log scale over that many decades below the largest displayed value (a decade is 20 dB for E or B, 10 dB for power quantities). Weaker arrows are hidden, so Log 2 decades shows only where the field is strong.
+
+The smallest drawn arrow is 15 % of the longest in every mode except Fixed.
 
 **Value markers:** check Probe in the View box (key P) and click the model to place a numbered marker showing the field value at that point. This works from any angle, on the clipped solid, its cut face or the 2D plane; dragging still rotates. The Markers list beside the view shows the marker number, value and x / y / z in µm, with Remove, Clear and Copy (tab-separated, for spreadsheets). For Elmer thermal temperatures, a dropdown switches between K, °C and ΔT (rise above the lowest temperature of the model). Right-click the model for Jump to Maximum in Cut Plane (with the clip plane on), Jump to Maximum on Surface of Body N (the body you clicked, e.g. the chip), Add Marker Here, Remove Marker N and Clear Markers. Markers update when you change the field, result file or cycle.
 
@@ -487,13 +496,19 @@ Choose the value from the smallest heat source. An npn's heat areas are its emit
 
 **Solver** chooses Elmer's direct or iterative solver. There is no adaptive mesh refinement: a steady-state thermal solve doesn't sweep frequency, so there's nothing to adapt against. Also, no air material around the stackup.
 
+**Result output: Heat flux and temperature gradient** also writes these two quantities to the result file (`settings['heat_flux_output']`, gds2palace 0.13.0 and newer; hidden with an older gds2palace). In the field viewer, choose `temperature flux` (W/m²) or `temperature grad` (K/m) in the Field panel; Show arrows draws their direction. They are computed per body: at an interface between two materials, the heat flux normal to the interface is continuous and the gradient jumps by the ratio of the thermal conductivities, and the result file keeps that jump. It costs a few seconds per run, and the result file gets about 50 % larger.
+
+### Heat flow per boundary (setupThermal)
+
+With gds2palace 0.13.0 and newer, the results summary in the log lists the heat that leaves the model through each constant-temperature boundary, in W and as a share of the input power. With one heat sink, it takes all the power. With several, the list shows where the heat goes; a negative value means that heat flows into the model there, e.g. at a sink that is hotter than its surroundings. The total always equals the input power, on any mesh, so it is no check of the mesh: for that, run the model again with a smaller mesh size and compare the temperatures.
+
 ### Temperature per device (setupThermal)
 
 After a run, the log lists the temperature of each heat source below the results summary, and setupThermal writes the same table to `<model>_temperatures.csv` next to the model script. For a thermal export from the KLayout plug-in, each row carries the device's schematic instance name, so the temperatures can go back to the circuit simulation.
 
 **T mean** is the average over the heat source volume. It is the device temperature to compare with a compact model's self-heating. **T max** is the hottest mesh node of the heat source; it depends more on the mesh. **dT** is the rise above the lowest constant temperature of the model, the value a circuit simulator takes as temperature rise per instance (`trise` in Spectre, `dtemp` in ngspice).
 
-Heat sources of IHP devices belong in the stackup's heat target layers (gds2palace 0.10.0): `HEAT_TRANSISTOR` for transistors (the top 40 nm of the silicon) and `HEAT_RESISTOR` for resistors (the polysilicon body on the field oxide). The thermal export of the KLayout plug-in sets them. With `Activ` as the target layer, the devices come out too cool. Resistor temperatures are not validated yet: for eight resistor sizes, the thermal resistance was 1.5 to 2.5 times the value of the PDK's resistor model, and most of the temperature rise is across the oxide below the resistor.
+Heat sources of IHP devices belong in the stackup's heat target layers (gds2palace 0.10.0): `HEAT_TRANSISTOR` for transistors (the top 40 nm of the silicon) and `HEAT_RESISTOR` for resistors (the polysilicon body on the field oxide). The thermal export of the KLayout plug-in sets them. With `Activ` as the target layer, the devices come out too cool. Resistor temperatures are not validated yet: with the polysilicon heads that the plug-in's thermal export draws (gds2palace 0.13.0), the thermal resistance of resistors from 0.5 × 0.5 µm to 4 × 4 µm was 0.75 to 1.9 times the value of the PDK's resistor model. For the larger ones, most of the temperature rise is across the oxide below the resistor.
 
 The temperatures include the heat of all devices in the model. For the self-heating of one device alone, run the model with only its power set.
 
@@ -517,21 +532,31 @@ The first tab, appearing before Materials. A `<Variable>` has a **Name**, a **Va
 
 Typing `=` into any numeric-capable cell on the other tabs brings up an autocomplete list of declared Variables. This is the mechanism behind the Input Files tab's "Override stackup Variables" grid described earlier: a value like `total_thickness` used as `Thickness="=total_thickness"` elsewhere in the file can be overridden from the GUI without touching the XML, and every expression that depends on it follows automatically.
 
+Two more columns are optional. **Allowed values (optional)** limits the values a Variable accepts (gds2palace 0.13.0 and newer): its **…** button opens a dialog with **Any value**, a **Range** (Min, Max and Step; Min and Max can be `=` expressions, e.g. a mold at least as thick as the die) or a **List** of values. A value in the file or an override outside them stops the model setup with an error that names the allowed values. **Description (optional)** holds a help text, e.g. the unit, shown as tooltip in the Override stackup Variables grid. See "Allowed values" in [`XML_stackup_format.md`](https://github.com/VolkerMuehlhaus/gds2palace_ihp_sg13g2/blob/main/doc/XML_stackup_format/XML_stackup_format.md#allowed-values).
+
 ### Materials tab
 
 Defines every material used by the stackup: name, type (conductor/dielectric/semiconductor/resistor), electrical properties (conductivity, permittivity, loss tangent), color (used by the cross-section preview and by `gds_viewer`), and - for thermal simulation - either a constant **Thermal Conductivity** or a **Thermal Table** reference (see "[Thermal Tables tab](#thermal-tables-tab)" below). Neither thermal setting is used by EM-only simulation.
 
 <img src="./png/materials1.png" alt="materials" width="750">
 
+Some materials conduct heat better along the wafer than through it, e.g. mold compound, laminates or a bump layer filled with underfill. The **…** button in the Thermal Conductivity and Thermal Table cells opens a dialog for values per direction: switch to **Lateral and vertical**, then give **Lateral (x, y)** and **Vertical (z)** a value each. A field takes a number, an `=` expression, or a table picked from its list (shown in blue). An empty field uses the **All directions** value, shown in grey in the field; that value is also the only one older gds2palace versions read. Such a material shows a summary in the Materials tab, e.g. `0.9 · z 0.3`; double-click it or use **…** to edit it. This needs gds2palace 0.13.0 or newer, and the file is saved with `schemaVersion="3.2"`. In setupThermal's stackup preview, such a layer is labelled with both values and coloured by its vertical value.
+
+<img src="./png/thermal_directions_dialog.png" alt="thermal conductivity per direction" width="400">
+
 ### Dielectric Stack tab
 
 Defines the vertical dielectric layer stack. Either the legacy stacking order (each dielectric's Thickness stacks it on the previous one) or Reference-relative positioning (a Dielectric names another Dielectric's top/bottom edge to sit against, with an offset) - see "[Converting between position formats](#converting-between-position-formats)". Read-only "(resulting)" columns show the resolved absolute Zmin/Zmax either way.
+
+The **Priority** column (here and on the Layers tab) decides which volume fills an overlap: the higher one, empty means 0, negative values are allowed. With it, dielectrics may overlap, e.g. mold compound around a die (give the mold a lower Priority than the die). It compares dielectrics among themselves and conductors and vias among themselves; conductors and vias always win over dielectrics. It has no effect on a sheet layer (gray there). This needs gds2palace 0.13.0 or newer; see "Priority: overlapping volumes" in [`XML_stackup_format.md`](https://github.com/VolkerMuehlhaus/gds2palace_ihp_sg13g2/blob/main/doc/XML_stackup_format/XML_stackup_format.md).
 
 <img src="./png/dielectrics1.png" alt="dielectrics" width="750">
 
 ### Layers tab
 
 Defines the drawn metal/via layers: GDSII layer number, material, and Zmin/Zmax (absolute, or Reference-relative the same way Dielectrics can be). This is what gives every layer its 3D position and material for meshing.
+
+The optional **Datatype** column names the GDS datatype a layer is read from (gds2palace 0.13.0 and newer). Leave it empty for technologies with one layer number per layer, such as IHP SG13G2: the layer is then read from the datatype set on the Input Files tab, normally 0. With a Datatype, two layers can share one GDSII layer number, e.g. a metal and its keepout. The Input Files tab then says which layers take their datatype from the stackup.
 
 <img src="./png/layers1.png" alt="layers" width="750">
 
