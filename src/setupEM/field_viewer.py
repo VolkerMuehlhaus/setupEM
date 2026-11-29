@@ -82,7 +82,10 @@ from PySide6.QtWidgets import (
 )
 from PySide6.QtCore import Qt, QThread, QTimer, Signal, QEvent, QPoint
 from PySide6.QtGui import QShortcut, QKeySequence, QColor
-from vtkmodules.vtkCommonDataModel import vtkCellTypes
+try:    # VTK 9.6 moved GetDimension to vtkCellTypeUtilities and deprecated the old one (a warning on every load)
+    from vtkmodules.vtkCommonDataModel import vtkCellTypeUtilities as vtkCellTypes
+except ImportError:
+    from vtkmodules.vtkCommonDataModel import vtkCellTypes
 from vtkmodules.vtkRenderingCore import (
     vtkActor2D, vtkCellPicker, vtkCoordinate, vtkPolyDataMapper2D,
 )
