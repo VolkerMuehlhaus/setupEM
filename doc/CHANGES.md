@@ -11,7 +11,7 @@ The main new features of the last months, with the version that brought them:
 
 Each dated section below lists the new features first, then changed behaviour, then fixes.
 
-# What's New - November 29, 2026 (setupEM 0.21.0)
+# What's New - November 23 to 29, 2026 (setupEM 0.20.0 and 0.21.0)
 
 Needs gds2palace 0.13.0 or newer.
 
@@ -29,6 +29,12 @@ Needs gds2palace 0.13.0 or newer.
 
 **Field viewer: arrow length.** The Scaled checkbox next to Show arrows is now a dropdown: **Fixed** (all arrows the same length, direction only; the new default), **Scaled** (length follows the field strength, as before) and **Log 2 / 3 / 4 decades** (log scale; weaker arrows are hidden). By default the arrows are smaller, and there are more of them. Command line: `--arrow-length fixed|scaled|log2|log3|log4`.
 
+**setupThermal: heat flux and temperature gradient.** New checkbox on the Mesh tab, Result output: Heat flux and temperature gradient (needs gds2palace 0.13.0). The field viewer then shows `temperature flux` (W/m²) and `temperature grad` (K/m) as arrows, with their units in the legend.
+
+**setupThermal: heat flow per boundary.** The results summary lists the heat that leaves the model through each constant-temperature boundary, in W and as a share of the input power (needs gds2palace 0.13.0). It shows where the heat goes, not whether the mesh is fine enough.
+
+**Field viewer: clip at a layer.** For thermal results, right-click the Z clip slider for a list of the model's layers and pick the one to cut through. The position line names the layer the plane is in, e.g. "in TopMetal1 (50 %)".
+
 ## Fixes
 
 - Field viewer: with the clip plane right next to a thin layer, the cut face showed triangular artefacts. A constant-temperature boundary on the backside could show as a hole in the model's bottom face.
@@ -39,21 +45,9 @@ Needs gds2palace 0.13.0 or newer.
 - Bundled SG13G2 stackups: the same files as in gds2palace again (`total_thickness` has a minimum of 25 µm).
 - setupThermal stackup preview: metals and vias with a temperature-dependent thermal conductivity table (e.g. Activ) are labelled κ=table, like dielectrics, instead of κ=0.0.
 - setupThermal: two heat sources or boundaries on the same GDSII layer are now refused with a message that names the two rows. Before, the model was built with only one of them. Create Model also stops when a tab reports invalid input, instead of building the model from the part that could be read.
-- setupThermal: the temperature per heat source (the table after a run and the temperatures CSV) now also works for models with gds2palace's extruded thermal mesh (`thermal_mesh = 'extruded'`, prisms instead of tetrahedra). Before, it showed no heat source temperatures for such a model.
-
-# What's New - November 23, 2026 (setupEM 0.20.0)
-
-## New
-
-**setupThermal: heat flux and temperature gradient.** New checkbox on the Mesh tab, Result output: Heat flux and temperature gradient (needs gds2palace 0.13.0). The field viewer then shows `temperature flux` (W/m²) and `temperature grad` (K/m) as arrows, with their units in the legend.
-
-**setupThermal: heat flow per boundary.** The results summary lists the heat that leaves the model through each constant-temperature boundary, in W and as a share of the input power (needs gds2palace 0.13.0). It shows where the heat goes, not whether the mesh is fine enough.
-
-**Field viewer: clip at a layer.** For thermal results, right-click the Z clip slider for a list of the model's layers and pick the one to cut through. The position line names the layer the plane is in, e.g. "in TopMetal1 (50 %)".
-
-## Fixes
-
+- setupThermal: the temperature per heat source (the table after a run and the temperatures CSV) now also works for models with prism elements instead of tetrahedra. Before, it showed no heat source temperatures for such a model.
 - Thermal results: with the heat flux output on, the results summary and the field viewer could take `temperature flux` for the temperature.
+- Field viewer: no more VTK deprecation warning in the console each time a result is loaded (VTK 9.6 and newer).
 
 # What's New - November 22, 2026 (setupEM 0.19.1)
 
