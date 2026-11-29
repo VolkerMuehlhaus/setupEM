@@ -11,7 +11,7 @@ The main new features of the last months, with the version that brought them:
 
 Each dated section below lists the new features first, then changed behaviour, then fixes.
 
-# What's New - November 24, 2026 (setupEM 0.21.0)
+# What's New - November 29, 2026 (setupEM 0.21.0)
 
 Needs gds2palace 0.13.0 or newer.
 
