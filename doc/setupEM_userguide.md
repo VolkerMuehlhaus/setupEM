@@ -169,7 +169,7 @@ Note that stackup XML files for Palace/Elmer FEM simulation differ in some detai
 
 ### File description and overriding stackup Variables
 
-If the chosen XML file has a `<!-- File description: ... -->` comment, it's shown as italic text right below the file path - a quick way to see what a stackup file is for without opening it.
+If the chosen XML file has a `<!-- File description: ... -->` comment, it's shown as italic text right below the file path - a quick way to see what a stackup file is for without opening it. It ends with the date of the file's last save in the Stackup Editor ("Last changed: YYYY-MM-DD").
 
 If the file also declares `<Variable>`s with plain (non-computed) values - e.g. `total_thickness`, `air_thickness` - an editable **Override stackup Variables** grid appears right below the description, listing each Variable's name, its value as declared in the XML, and an editable Override value column. Change a value there to override it for this model, without hand-editing the XML file. Variables computed from other variables (`="=expression"` values, e.g. a `bulk_thickness` derived from `total_thickness`) are not listed, since they're meant to follow whatever they're computed from, not be pinned directly. If a Variable declares allowed values (gds2palace 0.13.0 and newer), the **Allowed values** column shows them, e.g. `25 .. 750, step 5`, and a list of values becomes a dropdown; its description appears as tooltip. An override outside the allowed values is reported right away, with the error message of the stackup reader.
 
@@ -576,7 +576,7 @@ Points don't need to be entered in temperature order - they're sorted ascending 
 
 ### File Description tab
 
-A free-text description stored as a `<!-- File description: ... -->` XML comment, shown on the Input Files tab of setupEM/setupThermal (see "[File description and overriding stackup Variables](#file-description-and-overriding-stackup-variables)") so a stackup file is self-documenting without opening it in the editor.
+A free-text description stored as a `<!-- File description: ... -->` XML comment, shown on the Input Files tab of setupEM/setupThermal (see "[File description and overriding stackup Variables](#file-description-and-overriding-stackup-variables)") so a stackup file is self-documenting without opening it in the editor. On every save, the editor adds the date of the save as the last line of the description ("Last changed: YYYY-MM-DD"). The date is not part of the text you edit here; setupEM shows it with the description.
 
 <img src="./png/filedescription1.png" alt="filedescription" width="750">
 
