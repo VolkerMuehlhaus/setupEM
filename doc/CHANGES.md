@@ -11,6 +11,14 @@ The main new features of the last months, with the version that brought them:
 
 Each dated section below lists the new features first, then changed behaviour, then fixes.
 
+# What's New - from December 1, 2026 (not released yet)
+
+## New
+
+**Stackup Editor: date of the last change.** On every save, the editor adds the date as the last line of the file description ("Last changed: YYYY-MM-DD"). setupEM and setupThermal show it with the description below the stackup file name. The date is not part of the editable description text.
+
+**Bundled IHP stackups:** the SG13G2 stackups have a new thermal-only layer, `EMITTER_CONTACT` (GDS 322), for the direct connection of an npn13G2's emitter to Metal1 (drawn by the KLayout plug-in's thermal export). EM models are unchanged. All bundled IHP stackups show the date of their last change.
+
 # What's New - November 23 to 29, 2026 (setupEM 0.20.0 and 0.21.0)
 
 Needs gds2palace 0.13.0 or newer.
