@@ -949,6 +949,65 @@ class LayoutPreviewWindow(QDialog):
         items.append(label)
         return items
 
+    def _draw_moved_ports(self, sides, layout_box, frame_box, add):
+        """A port on a port wall moved outward sits on the moved wall in the model (gds2palace puts its gap there): draw
+        it there too (its sheet across the line, arrow and label) and dim the drawn one at the layout edge, which stays
+        as the drawing has it. Runs with every redraw of the box: the drawn ports are reset first."""
+        x0, x1, y0, y1 = layout_box
+        fx0, fx1, fy0, fy1 = frame_box
+        for mark in getattr(self, "_port_marks", []):
+            for item, tip in zip(mark["items"], mark["item_tips"]):
+                item.setOpacity(1.0)
+                item.setToolTip(tip)
+        tol = 1e-6 * max(x1 - x0, y1 - y0, 1.0) + 1e-4
+        inward = {"xmin": "X", "xmax": "-X", "ymin": "Y", "ymax": "-Y"}
+        for side in ("xmin", "xmax", "ymin", "ymax"):
+            E = (sides[side].get("extension") or 0.0) if sides[side]["portwall"] else 0.0
+            if not E:
+                continue
+            edge = {"xmin": x0, "xmax": x1, "ymin": y0, "ymax": y1}[side]
+            wall = {"xmin": fx0, "xmax": fx1, "ymin": fy0, "ymax": fy1}[side]
+            for mark in getattr(self, "_port_marks", []):
+                bx0, bx1, by0, by1 = mark["box"]
+                near = {"xmin": bx0, "xmax": bx1, "ymin": by0, "ymax": by1}[side]
+                if abs(near - edge) > tol:
+                    continue
+                moved_tip = (f"{mark['tooltip']}: in the model on the port wall moved {E:g} µm out ({side}); "
+                             "drawn at the layout edge")
+                for item in mark["items"]:
+                    item.setOpacity(0.3)
+                    item.setToolTip(f"{mark['tooltip']}: drawn here; in the model on the port wall moved {E:g} µm "
+                                    f"out ({side})")
+                if side in ("xmin", "xmax"):
+                    sheet = QLineF(QPointF(wall, -by0), QPointF(wall, -by1))
+                    center = QPointF(wall, -(by0 + by1) / 2)
+                else:
+                    sheet = QLineF(QPointF(bx0, -wall), QPointF(bx1, -wall))
+                    center = QPointF((bx0 + bx1) / 2, -wall)
+                line = QGraphicsLineItem(sheet)
+                pen = QPen(QColor(mark["color"]), MARKER_OUTLINE_WIDTH * 2)
+                pen.setCosmetic(True)
+                line.setPen(pen)
+                line.setToolTip(moved_tip)
+                add(line, z=1e6 + 4)            # above the extension graphics (1e6 - 3)
+                arrow = QGraphicsPathItem(_arrow_path(*_direction_vector(inward[side])))
+                arrow.setPen(QPen(QColor(mark["color"]), 3))
+                arrow.setFlag(QGraphicsItem.ItemIgnoresTransformations, True)
+                arrow.setPos(center)
+                arrow.setToolTip(moved_tip)
+                add(arrow, z=1e6 + 5)
+                text = QGraphicsSimpleTextItem(mark["label"])
+                font = QFont()
+                font.setBold(True)
+                text.setFont(font)
+                text.setBrush(QBrush(QColor("white")))
+                text.setFlag(QGraphicsItem.ItemIgnoresTransformations, True)
+                r = text.boundingRect()
+                text.setTransform(QTransform.fromTranslate(-r.width() / 2, -r.height() / 2))
+                text.setPos(center)
+                text.setToolTip(moved_tip)
+                add(text, z=1e6 + 6)
+
     def _draw_simulation_box(self):
         """the simulation box around the layout, not to scale (see BOX_FRAME_OFFSET); nothing without box settings
         from the main window (setupThermal)"""
@@ -1003,6 +1062,7 @@ class LayoutPreviewWindow(QDialog):
             for item in self._extension_items(side, E, sides[side].get("profile") or [], (x0, x1, y0, y1),
                                               (fx0, fx1, fy0, fy1)):
                 add(item, z=1e6 - 3)
+        self._draw_moved_ports(sides, (x0, x1, y0, y1), (fx0, fx1, fy0, fy1), add)
         for side, ((ax, ay), (bx, by)) in ends.items():
             if sides[side]["portwall"]:
                 line = QGraphicsLineItem(QLineF(QPointF(ax, -ay), QPointF(bx, -by)))
@@ -1016,27 +1076,40 @@ class LayoutPreviewWindow(QDialog):
         plane_pen.setStyle(Qt.DashLine)
         plane_font = QFont()
         plane_font.setPointSize(9)
+        # Labels of the reference planes and the uniform feed ends: each at the end of its line opposite to the other
+        # label of the same side (uniform feed: xmin bottom, xmax top, ymin left, ymax right; reference plane the other
+        # end), and xmax's one text row further from the box edge than xmin's, so that labels of xmin and xmax at the
+        # same end don't run into each other. A reference plane on the end of the uniform feed (the most a shift may
+        # be) gets one label for both lines.
+        def on_uniform_end(side, shift):
+            end = sides[side].get("uniform") if sides[side]["portwall"] else None
+            return end is not None and shift and abs(end - shift) < 0.005
+
         for side in ("xmin", "xmax", "ymin", "ymax"):
             shift = sides[side].get("shift", 0.0) if sides[side]["portwall"] else 0.0
             if not shift:
                 continue
             if side in ("xmin", "xmax"):
                 x = x0 + shift if side == "xmin" else x1 - shift
-                ends, anchor = ((x, y0), (x, y1)), (x, -y1)
+                ends, anchor = ((x, y0), (x, y1)), ((x, -y1) if side == "xmin" else (x, -y0))
             else:
                 y = y0 + shift if side == "ymin" else y1 - shift
-                ends, anchor = ((x0, y), (x1, y)), (x1, -y)
+                ends, anchor = ((x0, y), (x1, y)), ((x1, -y) if side == "ymin" else (x0, -y))
             line = QGraphicsLineItem(QLineF(QPointF(ends[0][0], -ends[0][1]), QPointF(ends[1][0], -ends[1][1])))
             line.setPen(plane_pen)
             line.setToolTip(f"{side}: reference plane {shift:g} µm into the layout (Ports tab, Port walls)")
             add(line, z=1e6 - 1)
-            label = QGraphicsSimpleTextItem(f"{side} ref. plane {shift:+g} µm")
+            text = f"{side} ref. plane {shift:+g} µm" + (" = end of uniform feed" if on_uniform_end(side, shift) else "")
+            label = QGraphicsSimpleTextItem(text)
             label.setFont(plane_font)
             label.setBrush(QBrush(QColor(PORT_OUTLINE_COLOR)))
             label.setFlag(QGraphicsItem.ItemIgnoresTransformations, True)
             r = label.boundingRect()
-            label.setTransform(QTransform.fromTranslate(4, 2) if side in ("xmin", "xmax")
-                               else QTransform.fromTranslate(-r.width() - 4, -r.height() - 2))
+            row = r.height() + 2 if side == "xmax" else 0.0
+            label.setTransform({"xmin": QTransform.fromTranslate(4, 2),
+                                "xmax": QTransform.fromTranslate(4, -r.height() - 2 - row),
+                                "ymin": QTransform.fromTranslate(-r.width() - 4, -r.height() - 2),
+                                "ymax": QTransform.fromTranslate(4, -r.height() - 2)}[side])
             label.setPos(*anchor)
             add(label, z=1e6)
 
@@ -1060,6 +1133,9 @@ class LayoutPreviewWindow(QDialog):
             line.setToolTip(f"{side}: the cross-section at the port wall stays the same up to here ({end:.0f} µm); "
                             "the device starts here, a reference plane shift must stay before it")
             add(line, z=1e6 - 2)
+            shift = sides[side].get("shift", 0.0)
+            if on_uniform_end(side, shift):
+                continue                        # the reference plane's label names both
             label = QGraphicsSimpleTextItem(f"{side} uniform feed {end:.0f} µm")
             label.setFont(plane_font)
             label.setBrush(QBrush(QColor(UNIFORM_END_COLOR)))
@@ -1070,7 +1146,9 @@ class LayoutPreviewWindow(QDialog):
             if side in ("xmin", "xmax"):
                 at_top = side == "xmax"
                 anchor = (x, -y1) if at_top else (x, -y0)
-                label.setTransform(QTransform.fromTranslate(4, 2) if at_top else QTransform.fromTranslate(4, -r.height() - 2))
+                # xmax one text row further in than xmin's labels at the same end (see the reference planes above)
+                label.setTransform(QTransform.fromTranslate(4, 2 + r.height() + 2) if at_top
+                                   else QTransform.fromTranslate(4, -r.height() - 2))
             else:
                 at_right = side == "ymax"
                 anchor = (x1, -y) if at_right else (x0, -y)
@@ -1254,6 +1332,9 @@ class LayoutPreviewWindow(QDialog):
             self.canvas.forget_measurement_items()
             scene.clear()
             self._box_items = []
+            # per port polygon: its number, box, direction and drawn items; _draw_simulation_box draws a port on a
+            # moved port wall again where the model puts it and dims these
+            self._port_marks = []
             self._layout_bbox = allpolygons.get_bounding_box()
             self._clear_legend()
 
@@ -1408,6 +1489,7 @@ class LayoutPreviewWindow(QDialog):
                         else:
                             marker_items = _plain_marker_items(outline_color)
 
+                        drawn = [item]
                         for marker_item in marker_items:
                             marker_item.setFlag(QGraphicsItem.ItemIgnoresTransformations, True)
                             marker_item.setPos(center_x, center_y)
@@ -1415,6 +1497,7 @@ class LayoutPreviewWindow(QDialog):
                             marker_item.setToolTip(tooltip)
                             scene.addItem(marker_item)
                             group.add(marker_item)
+                            drawn.append(marker_item)
 
                         # A via port (from_layername/to_layername, not target_layername)
                         # whose drawn marker polygon has finite size in BOTH x and y isn't
@@ -1462,6 +1545,7 @@ class LayoutPreviewWindow(QDialog):
                                     centerline_item.setZValue(marker_zvalue + 1)
                                     scene.addItem(centerline_item)
                                     group.add(centerline_item)
+                                    drawn.append(centerline_item)
 
                         text = QGraphicsSimpleTextItem(label_text)
                         font = QFont()
@@ -1485,6 +1569,13 @@ class LayoutPreviewWindow(QDialog):
                         text.setZValue(marker_zvalue + 2)
                         scene.addItem(text)
                         group.add(text)
+                        drawn.append(text)
+                        if kind == "port":
+                            self._port_marks.append({
+                                "label": label_text, "tooltip": tooltip, "color": outline_color,
+                                "direction": marker.get("direction", ""),
+                                "box": (poly.xmin, poly.xmax, poly.ymin, poly.ymax), "items": drawn,
+                                "item_tips": [i.toolTip() for i in drawn]})
 
                     # only selectable if at least one of its polygons actually has
                     # area to highlight (see _polygon_has_area()) - otherwise the

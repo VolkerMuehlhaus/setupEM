@@ -19,6 +19,12 @@ Each dated section below lists the new features first, then changed behaviour, t
 
 **Bundled IHP stackups:** the SG13G2 stackups have a new thermal-only layer, `EMITTER_CONTACT` (GDS 322), for the direct connection of an npn13G2's emitter to Metal1 (drawn by the KLayout plug-in's thermal export). EM models are unchanged. All bundled IHP stackups show the date of their last change.
 
+## Fixes
+
+**Layout preview: reference plane labels.** With a reference plane shift as long as the uniform feed, the labels of the reference plane and of the feed end were drawn on top of each other (xmax, ymax). Now one label names both lines ("= end of uniform feed"), and the labels of xmin and xmax no longer run into each other.
+
+**Layout preview: ports on a moved port wall.** With an extension, the ports are now drawn on the moved port wall, where the model has them; the drawn ports at the layout edge are dimmed. The reference plane shift still counts from the layout edge.
+
 # What's New - November 23 to 29, 2026 (setupEM 0.20.0 and 0.21.0)
 
 Needs gds2palace 0.13.0 or newer.
