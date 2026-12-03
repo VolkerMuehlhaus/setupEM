@@ -329,6 +329,38 @@ def test_window_size_and_divider_are_kept_between_sessions(monkeypatch, app):
         QSettings(org, "setupEM").clear()
 
 
+def test_reference_plane_labels_do_not_overlap(monkeypatch, app, messages, tmp_path):
+    """A shift as long as the uniform feed puts both lines on one: one label names both. Otherwise each side's two
+    labels sit at opposite ends of their lines, and xmax's one text row further in than xmin's."""
+    from setupEM.layout_preview import LayoutPreviewWindow
+    window, module = open_window(monkeypatch, gssg_gds(tmp_path / "line.gds"))
+    window.mesh_tab.set_port_wall("xmin")
+    monkeypatch.setattr(window, "open_box_sides_dialog", lambda: None)
+    real = window.box_sides_for_preview
+
+    def sides(xmin_uniform):
+        out = real()
+        out["xmin"].update(shift=40.0, uniform=xmin_uniform)
+        out["xmax"] = dict(out["xmin"], shift=30.0, uniform=60.0)
+        return out
+    preview = LayoutPreviewWindow(window)
+    monkeypatch.setattr(window, "box_sides_for_preview", lambda: sides(40.0))
+    preview.refresh()
+    labels = {i.text(): i for i in preview._box_items if hasattr(i, "text")}
+    assert "xmin ref. plane +40 µm = end of uniform feed" in labels
+    assert not any(t.startswith("xmin uniform feed") for t in labels)
+    # xmax: reference plane at the bottom end (y0), uniform feed at the top end (y1), one row further in
+    ref, uniform = labels["xmax ref. plane +30 µm"], labels["xmax uniform feed 60 µm"]
+    assert ref.pos().y() == 65 and uniform.pos().y() == -65           # scene y is -y; the layout spans y -65..65
+    assert ref.transform().dy() < -ref.boundingRect().height() - 2 and uniform.transform().dy() > 2
+    monkeypatch.setattr(window, "box_sides_for_preview", lambda: sides(70.0))
+    preview.refresh()
+    labels = [i.text() for i in preview._box_items if hasattr(i, "text")]
+    assert "xmin ref. plane +40 µm" in labels and "xmin uniform feed 70 µm" in labels
+    preview.close()
+    close_window(window)
+
+
 def test_extension_auto_is_checked_saved_and_shown(monkeypatch, app, messages, tmp_path):
     from setupEM.layout_preview import LayoutPreviewWindow
     lib = gdstk.Library()
@@ -354,6 +386,17 @@ def test_extension_auto_is_checked_saved_and_shown(monkeypatch, app, messages, t
     preview.refresh()
     labels = [i.text() for i in preview._box_items if hasattr(i, "text")]
     assert f"port wall, moved {E:g} µm out" in labels and f"feed +{E:g} µm" in labels
+    # the ports are drawn again on the moved wall, where the model puts them; the drawn ones are dimmed
+    moved = [i for i in preview._box_items if hasattr(i, "text") and "in the model on the port wall" in i.toolTip()]
+    assert sorted(i.text() for i in moved) == ["P1", "P2"]
+    assert all(abs(i.pos().x() + E) < 1e-9 for i in moved)              # layout edge at x = 0, the wall at -E
+    assert all(i.opacity() == 0.3 for mark in preview._port_marks for i in mark["items"])
+    # without the extension the drawn ports are as before
+    window.ports_tab._port_wall_extension["xmin"] = 0.0
+    window.ports_tab._port_wall_result["xmin"]["extension"] = 0.0
+    preview._draw_simulation_box()
+    assert not [i for i in preview._box_items if "in the model on the port wall" in i.toolTip()]
+    assert all(i.opacity() == 1.0 and "moved" not in i.toolTip() for mark in preview._port_marks for i in mark["items"])
     preview.close()
     close_window(window)
 
