@@ -157,6 +157,25 @@ _RAM_COMPLEX_COARSE_FACTOR = {1: 1.9, 2: 1.6, 3: 1.6}
 _RAM_NOTE_STYLE_OVER_LIMIT = "color: #d35400; font-weight: bold;"
 _RAM_NOTE_STYLE_NORMAL = "color: palette(window-text); font-weight: normal;"
 
+# Palace solver binaries, one process per MPI rank: palace-x86_64.bin for Palace's own build (Apptainer image,
+# Spack), palace-aarch64.bin or palace-arm64.bin on ARM, palace-real for the pip package palace-solver. The
+# memory poll sums their RSS, the RAM limit kills them.
+PALACE_PROCESS_NAMES = ("palace-x86_64", "palace-aarch64", "palace-arm64", "palace-real")
+
+
+def is_palace_process(command_line):
+    """True if a command line (ps -o args) runs one of the Palace solver binaries."""
+    return any(name in command_line for name in PALACE_PROCESS_NAMES)
+
+
+def palace_pkill_commands(wsl):
+    """Commands that kill the running Palace solver processes, and the one that kills run_palace instead when
+    pkill found none. pkill runs without a shell (wsl.exe -e on Windows): a 'bash -c "pkill -f palace-x86_64 ..."'
+    has the names in its own command line, so pkill killed its own shell and later names were never tried."""
+    prefix = ["wsl.exe", "-e"] if wsl else []
+    return (prefix + ["pkill", "-f", "|".join(PALACE_PROCESS_NAMES)],
+            prefix + ["pkill", "-f", "run_palace"])
+
 
 def amr_ram_estimate_gb(max_dof_text, factor=1.0):
     """(typical, worst case) estimated Palace peak RAM in GB for an AMR maximum DOF
@@ -2536,8 +2555,8 @@ class CreateModelTab(CreateModelTabBase):
     # memory usage" log lines - real-world comparisons showed that figure can be
     # inaccurate. Instead self._status_mem_gb is measured directly from the OS by
     # _poll_palace_memory()/_measure_palace_memory_gb() (below), on a QTimer, summing the
-    # real RSS of the actual palace-x86_64 process(es) (one per MPI rank) - the same
-    # process name _kill_palace_process_for_ram_limit() already pkills by.
+    # real RSS of the actual Palace solver process(es) (one per MPI rank,
+    # PALACE_PROCESS_NAMES) - the same names _kill_palace_process_for_ram_limit() pkills by.
     _RE_MPI = re.compile(r"Running with (\d+) MPI processes")
     # run_sim of a model with port walls solves the calibration standards first, then the model, and says so:
     #   "calibration standard 1 of 2: cal_xmin_L, 3 frequencies", "  reused, solved ...", "device model"
@@ -2803,14 +2822,15 @@ class CreateModelTab(CreateModelTabBase):
             self._update_status_line()
 
     def _measure_palace_memory_gb(self):
-        """Return the summed RSS, in GB, of every palace-x86_64 process currently
-        running (one per MPI rank - apptainer exec ~/palace_NNN.sif palace -np N
-        config.json), or None if none can be found or the query itself fails.
+        """Return the summed RSS, in GB, of every Palace solver process currently
+        running (one per MPI rank, see PALACE_PROCESS_NAMES: palace-x86_64.bin in
+        the Apptainer image, palace-real from the pip package palace-solver), or
+        None if none can be found or the query itself fails.
         Matches on the process's full command line ("args"), the same way
-        _kill_palace_process_for_ram_limit() already pkills it (pkill -f
-        palace-x86_64), rather than the kernel-truncated 15-char "comm" name (real
-        binary name observed on a live run: palace-x86_64.bin under
-        /opt/palace/bin/, launched via mpirun -n N under hydra_pmi_proxy).
+        _kill_palace_process_for_ram_limit() pkills it (pkill -f), rather than the
+        kernel-truncated 15-char "comm" name (real binary name observed on a live
+        run: palace-x86_64.bin under /opt/palace/bin/, launched via mpirun -n N
+        under hydra_pmi_proxy).
 
         Deliberately does NOT filter with awk/grep on the ps command line itself:
         wsl.exe reconstructs and re-parses everything after "--" through an extra
@@ -2838,7 +2858,7 @@ class CreateModelTab(CreateModelTabBase):
         total_kb = 0
         for line in result.stdout.splitlines():
             rss_str, _, args = line.strip().partition(" ")
-            if "palace-x86_64" not in args:
+            if not is_palace_process(args):
                 continue
             try:
                 total_kb += int(rss_str)
@@ -2904,15 +2924,10 @@ class CreateModelTab(CreateModelTabBase):
         at the cost of combine_snp not getting to run in that fallback.
         """
         try:
-            if os.name == "nt":
-                run_path = self.run_folder("palace_model")
-                wsl_run_path = self._windows_to_wsl_path(run_path)
-                subprocess.run(
-                    ["wsl.exe", "--cd", wsl_run_path, "--", "bash", "-lc",
-                     "pkill -f palace-x86_64 || pkill -f run_palace"],
-                    capture_output=True, text=True, timeout=10)
-            else:
-                subprocess.run(["pkill", "-f", "palace-x86_64"], capture_output=True, text=True, timeout=10)
+            kill_palace, kill_run_palace = palace_pkill_commands(wsl=os.name == "nt")
+            result = subprocess.run(kill_palace, capture_output=True, text=True, timeout=10)
+            if result.returncode == 1:    # pkill: no process matched
+                subprocess.run(kill_run_palace, capture_output=True, text=True, timeout=10)
         except (subprocess.TimeoutExpired, OSError) as e:
             self.log_area.appendPlainText(f"⚠️ Could not signal the Palace process directly: {e}\n")
 

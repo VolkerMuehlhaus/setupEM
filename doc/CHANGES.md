@@ -21,6 +21,8 @@ Each dated section below lists the new features first, then changed behaviour, t
 
 ## Fixes
 
+**Memory display and memory limit with every Palace build.** The memory on the status line and the "Stop Palace if memory exceeds" limit only found Palace's own x86 build (`palace-x86_64`). With the pip package palace-solver (`palace-real`) or Palace on ARM, the memory showed n/a and the limit never stopped Palace. Under WSL, the limit's fallback that stops `run_palace` when no Palace process is found never ran. The `combine_snp` in `scripts` uses the installed gds2palace for models older than gds2palace 0.10.0.
+
 **Layout preview: reference plane labels.** With a reference plane shift as long as the uniform feed, the labels of the reference plane and of the feed end were drawn on top of each other (xmax, ymax). Now one label names both lines ("= end of uniform feed"), and the labels of xmin and xmax no longer run into each other.
 
 **Layout preview: ports on a moved port wall.** With an extension, the ports are now drawn on the moved port wall, where the model has them; the drawn ports at the layout edge are dimmed. The reference plane shift still counts from the layout edge.
