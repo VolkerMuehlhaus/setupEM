@@ -359,6 +359,8 @@ The smallest drawn arrow is 15 % of the longest in every mode except Fixed.
 
 Choose Built-in or ParaView as the default viewer in Preferences > Viewer. If ParaView is selected but not found on your system, setupEM falls back to the built-in viewer automatically.
 
+The built-in viewer also runs on its own, without setupEM: `fieldViewer <result file>` (installed with setupEM; `--help` lists the options, `--screenshot out.png` writes a picture without opening a window).
+
 ## File menu
 
 Save and load simulation configurations (JSON, extension `.simcfg` for setupEM / `.tsimcfg` for setupThermal). Create Model also writes the settings to `<model>.simcfg` / `<model>.tsimcfg` next to the model script, so that a layout tool's next export keeps them and the KLayout plug-in finds the layout's stackup, datatypes and thermal objects; it overwrites only a settings file of the same application. The script stays the model. Default values for new models are set in **Preferences ...** (see below). You can also drag & drop a `.simcfg`/`.tsimcfg` file onto the main window to load it, instead of using **Load Config ...**.
@@ -488,6 +490,10 @@ Apply each entry to the list below, the same way ports are added in setupEM's Po
 <img src="./png/thermalobjects1.png" alt="thermalobjects" width="750">
 
 A model needs **both** a source and a constant-temperature boundary to be solvable - heat has to enter somewhere and leave somewhere.
+
+**Powers from a circuit simulation.** The thermal export of the [KLayout EM Export plug-in](https://github.com/VolkerMuehlhaus/klayout_em_export) makes one heat source per transistor and resistor and writes `<layout>_thermalmap.json` next to the GDSII file. It says which device each heat source layer belongs to and, from LVS, its schematic instance name. The list then shows that name next to each heat source, and **Load powers...** below the list sets the powers from a file of your circuit simulation: one line per device with the instance name (as in the LVS netlist, e.g. `Q1` or `Xcore.Q1`) and the power in W, separated by a comma, semicolon, tab or spaces (`Xcore.Q1, 2.5m`). Heat sources without a power keep theirs; names that match no heat source, or several, are listed and not used. Without setupThermal: `python -m gds2palace.util_thermal_map <layout>_thermalmap.json powers.csv <layout>.tsimcfg`.
+
+**Boundary of a thermal export.** The export also writes the outline of the exported region on a layer of its own (201) and, as long as the model has no boundary yet, a constant-temperature row on it without a target layer. The list shows it as "region outline: choose the target layer": pick the stackup layer where the temperature is fixed (e.g. the substrate backside) and Apply. Create Model refuses a boundary without a target layer.
 
 ### Mesh tab (setupThermal)
 
