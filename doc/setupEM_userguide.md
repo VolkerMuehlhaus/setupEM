@@ -6,10 +6,7 @@ Document version: 2026-10-31
 [What's New](#whats-new)  
 [About setupEM and setupThermal](#about-setupem-and-setupthermal)  
 [Installation](#installation)  
-&ensp;[Installing setupEM](#installing-setupem)  
-&ensp;[Installing the AWS Palace FEM solver](#installing-the-aws-palace-fem-solver)  
-&ensp;[Installing Elmer FEM](#installing-elmer-fem)  
-&ensp;[Missing libraries on Linux](#missing-libraries-on-linux)  
+&ensp;[Checking the solver installation](#checking-the-solver-installation)  
 [Starting the applications](#starting-the-applications)  
 [User interface overview](#user-interface-overview)  
 [Input Files tab](#input-files-tab)  
@@ -69,66 +66,22 @@ This chapter gives a brief overview of major features added since the previous e
 
 **setupThermal** is the same kind of guided, tabbed interface as setupEM, but for building **steady-state thermal simulation** models with Elmer instead of S-parameter models. Both apps are installed together and share the same gds2palace workflow underneath, so a stackup XML file, once created, works with either if it has both electric and thermal materials parameters fully defined.
 
-Installing setupEM/setupThermal installs the gds2palace workflow automatically. It does **not** install the actual solvers (AWS Palace, Elmer FEM) - those are separate installs, described below.
+Installing setupEM/setupThermal installs the gds2palace workflow automatically. It does **not** install the actual solvers (AWS Palace, Elmer FEM) - those are separate installs, see [Installation](#installation).
 
 For the underlying workflow concepts (settings dictionary, port semantics, mesh strategy, adaptive frequency sweep, XML stackup format) in more depth than this GUI-focused guide covers, see the [gds2palace workflow user's guide](https://github.com/VolkerMuehlhaus/gds2palace_ihp_sg13g2/blob/main/doc/userguide_md_format/gds2palace_workflow_userguide.md) - setupEM/setupThermal generate exactly the kind of Python model script that guide documents by hand.
 
 ## Installation
 
-**In one step:** the install scripts of gds2palace create a Python environment with setupEM and gds2palace, install the AWS Palace solver as a ready-made container image (on Linux without sudo: as the pip package palace-solver) and set up the scripts that run a Palace model. There is one for [Linux](https://github.com/VolkerMuehlhaus/gds2palace_ihp_sg13g2/tree/main/scripts/install_linux) and one for [Windows with WSL](https://github.com/VolkerMuehlhaus/gds2palace_ihp_sg13g2/tree/main/scripts/install_windows), where setupEM runs on Windows and Palace in WSL. With them, you can skip the next two sections; Elmer for thermal models is still a separate installation.
+How to install setupEM and the solvers is described in the **[Installation](../README.md#installation)** chapter of the README: the installation script that installs setupEM, gds2palace and the AWS Palace solver in one step (recommended), adding Palace to a setupEM installed with pip, installing by hand, Elmer FEM for setupThermal, and missing libraries on Linux.
 
-### Installing setupEM
+### Checking the solver installation
 
-As a Python program using the Qt library, setupEM and setupThermal work on Linux, Windows, macOS and other platforms. Activate the Python venv you want to install into, then:
+**Simulator > Check Solver Installation...** (with gds2palace 0.13.2 or newer) tests the solver selected in the Simulator menu, the way **Start Simulation** uses it, and compares the result with stored values. It ends with "Palace is ready" or "Elmer is ready", or says what failed.
 
-```
-pip install setupEM
-```
+- **Palace:** it solves a small test model with `run_palace` and `combine_snp`, in WSL on Windows. If it finds no Palace on Linux, a button installs Palace without sudo, from the pip package palace-solver, into setupEM's Python environment. On Windows, it points to the Windows installer, which installs Palace in WSL.
+- **Elmer FEM:** it solves a small thermal model and a small EM model. Elmer EM models need an Elmer build with the direct solver MUMPS; the check says so if yours has none. If no Elmer is found, it says how to install it.
 
-To upgrade later:
-
-```
-pip install setupEM --upgrade
-pip install gds2palace --upgrade
-```
-
-This installs both `setupEM` and `setupThermal` as commands, plus `gds2palace` as a dependency.
-
-### Installing the AWS Palace FEM solver
-
-Installing setupEM does **not** install AWS Palace itself - it only creates the input files Palace needs. Palace can be installed via Apptainer/Singularity containers, built from source with the spack package manager, or, on Linux without sudo, installed as a pip package; see:
-
-- [Installing Palace using Apptainer](https://github.com/VolkerMuehlhaus/gds2palace_ihp_sg13g2/blob/main/doc/building-palace-apptainer.md)
-- [Installing Palace using spack](https://github.com/VolkerMuehlhaus/gds2palace_ihp_sg13g2/blob/main/doc/building-palace-spack.md)
-- Pip package [palace-solver](https://github.com/benvial/palace-solver) (a third-party package with Palace, its libraries and its own MPI): `python -m gds2palace.scripts.install_palace --install` in setupEM's venv (gds2palace 0.13.2 or newer), or the install button of the check below. The Linux install script takes this route by itself when it has no sudo. It runs on one machine and is about 5 to 10 % slower than a Palace built for the processor; see "Installing AWS Palace" in the gds2palace user's guide for its limits.
-
-To start Palace from setupEM, a wrapper script **run_palace** is used - this is where you point to your actual Palace installation (a remote copy and remote simulation is also possible). The install scripts and `install_palace` write it for you; otherwise, a template is available in the gds2palace repository's `scripts` directory.
-
-**Simulator > Check Solver Installation...** (with gds2palace 0.13.2 or newer) tests the solver selected in the Simulator menu. For Palace, it tests the Palace that **Start Simulation** uses: it solves a small test model with `run_palace` and `combine_snp`, in WSL on Windows, and compares the result with stored values. It ends with "Palace is ready" or says what failed. If it finds no Palace on Linux, a button installs Palace without sudo, from the pip package palace-solver, into setupEM's Python environment. On Windows, it points to the Windows installer, which installs Palace in WSL.
-
-### Installing Elmer FEM
-
-Elmer FEM (used by setupThermal, and optionally by setupEM in Elmer EM mode) is not distributed with setupEM and must be installed separately - see <https://www.elmerfem.org/>. gds2palace needs to find two Elmer command-line tools:
-
-- **Windows:** set the environment variable `ELMER_HOME` to your Elmer install directory.
-- **Linux/macOS:** make sure `ElmerGrid` and `ElmerSolver` are on your `PATH`.
-
-To check the installation, use **Simulator > Check Solver Installation...** in setupEM with **Simulator > Elmer FEM** selected, or **Tools > Check Elmer Installation...** in setupThermal (with gds2palace 0.13.2 or newer). It finds Elmer the same way, solves a small thermal model and, in setupEM, a small EM model, and compares with stored values. Elmer EM models need an Elmer build with the direct solver MUMPS; the check says so if yours has none. If no Elmer is found, it says how to install it.
-
-### Missing libraries on Linux
-
-If you see this error message when trying to run setupEM or setupThermal:
-
-```
-qt.qpa.plugin: From 6.5.0, xcb-cursor0 or libxcb-cursor0 is needed to load the Qt xcb platform plugin. qt.qpa.plugin: Could not load the Qt platform plugin "xcb" in "" even though it was found.
-```
-
-install the additional Qt libraries:
-
-```
-sudo apt update
-sudo apt install libxcb-cursor0 libxcb-xinerama0 libxcb-xkb1 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-randr0 libxcb-render-util0 libxcb-render0 libxcb-shape0 libxcb-shm0 libxcb-sync1 libxcb-xfixes0 libxcb-xinput0 libxcb-xv0 libxcb-util1 libxkbcommon-x11-0
-```
+In setupThermal, the entry is **Tools > Check Elmer Installation...**, and it solves only the thermal model.
 
 ## Starting the applications
 

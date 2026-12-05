@@ -27,7 +27,7 @@ The short version of the biggest mindset shift: this is not an integrated layout
 
 The script makes its own Python environment, `~/venv/palace`. To install into the one where you already have setupEM instead, give its folder: `bash install_gds2palace.sh --venv-dir <folder>` on Linux, `install_gds2palace.bat --venv-dir <folder>` on Windows. On Linux, a lighter way is **Simulator > Check Solver Installation...**: when it finds no Palace, a button installs the pip package palace-solver into setupEM's environment, without sudo.
 
-The scripts don't install Elmer FEM, which setupThermal and Elmer EM models use: see "Installing Elmer FEM" in the [setupEM User's Guide](setupEM_userguide.md).
+The scripts don't install Elmer FEM, which setupThermal and Elmer EM models use: see [Elmer FEM for setupThermal](../README.md#elmer-fem-for-setupthermal) in the README.
 
 ### How do I know that Palace or Elmer is installed correctly?
 
