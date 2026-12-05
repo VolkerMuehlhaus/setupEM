@@ -64,10 +64,14 @@ def extract_intro(readme_text):
     title = lines[0]
     rest = '\n'.join(lines[1:])
     chunks = [c for c in re.split(r'\n(?=#)', rest) if c.strip()]
+    # the banner image right after the title is a chunk without a heading, and "What's New" and "Video
+    # Tutorial" are not the description: take the first other section
     for chunk in chunks:
         chunk_lines = chunk.splitlines()
+        if not chunk_lines[0].startswith('#'):
+            continue
         heading = chunk_lines[0].lstrip('#').strip().lower()
-        if heading == "what's new":
+        if heading in ("what's new", "video tutorial"):
             continue
         return title, '\n'.join(chunk_lines[1:]).strip()
     return title, ''
@@ -80,7 +84,9 @@ def extract_recent_changes(n=3, heading_level=1):
 
     marker = '#' * heading_level + ' '
     chunks = re.split(rf'\n(?={re.escape(marker)})', text)
-    entries = [c.strip() for c in chunks if c.strip().startswith(marker)]
+    # not the sections of changes that are not released yet: the PyPI page belongs to a released version
+    entries = [c.strip() for c in chunks if c.strip().startswith(marker)
+               and not re.search(r'unreleased|not released', c.strip().splitlines()[0], re.IGNORECASE)]
     return '\n\n'.join(entries[:n])
 
 def package_requirements_note():
@@ -116,7 +122,10 @@ def main():
     parts = [
         title,
         rewrite_relative_links(intro),
-        f'## Install\n\n    pip install {project_name}',
+        f'## Install\n\n    pip install {project_name}\n\n'
+        'This installs setupEM, setupThermal and gds2palace: you can create simulation models. To run them, '
+        'you need the AWS Palace solver too. The installation scripts of gds2palace install everything in one '
+        f'step, also Palace: see [Installation]({REPO_URL}#installation).',
         f'**Full documentation, installation guide, and usage walkthrough:**\n{REPO_URL}',
         '## Recent changes',
         rewrite_relative_links(recent_changes),
