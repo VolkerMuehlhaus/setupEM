@@ -1689,14 +1689,10 @@ class MeshTab(QWidget):
         self.conductor_model_box.setToolTip(
             # Qt tooltips don't auto-wrap plain text - only explicit "\n" breaks
             # a line, so this is wrapped by hand rather than left as one long line.
-            "Surface impedance: fastest. Accurate for inductance, coupling, resonances,\n"
-            "match and balance. Loss is less accurate: peak Q of coils on\n"
-            "TopMetal1/TopMetal2 is 18-30 % too high.\n"
-            "Solve inside: conductors meshed as volumes. For Q and loss while\n"
-            "designing, a few percent pessimistic at a 2 um mesh, 1.25-1.7x the run time.\n"
-            "Solve inside + skin layers: thin layers along the conductor faces resolve\n"
-            "the skin effect. For final Q and loss numbers, within about 3 %,\n"
-            "1.5-3.5x the run time of the surface model."
+            "Surface impedance: fastest. Good for inductance, coupling, resonances,\n"
+            "match and balance; Q too high (loss too low).\n"
+            "Solve inside: conductors meshed as volumes. For Q and loss while designing.\n"
+            "Solve inside + skin layers: most accurate loss, for final Q numbers. Slowest."
         )
         self.conductor_model_layout.addWidget(self.conductor_model_box)
         self.conductor_model_layout.addStretch()
@@ -1893,11 +1889,9 @@ class MeshTab(QWidget):
         self.amr_conformal_box.setCurrentIndex(
             1 if get_preference_bool(self.MainWindow.APP_NAME, "adaptive_mesh_conformal", False) else 0)
         self.amr_conformal_box.setToolTip(
-            "No: Palace's default nonconformal (hanging-node) AMR refinement.\n"
-            "Yes: conformal refinement. Converged in fewer AMR iterations in the test cases\n"
-            "so far (D-band balun: 2 iterations gave about the result of 4 nonconformal ones,\n"
-            "in half the time), but the mesh cell count grows faster per iteration.\n"
-            "Only used with Adaptive mesh iterations > 0.")
+            "No: Palace's default AMR refinement.\n"
+            "Yes: conformal refinement. May need fewer AMR iterations, but the mesh\n"
+            "grows faster per iteration. Only used with Adaptive mesh iterations > 0.")
         self.amr_conformal_layout.addWidget(self.amr_conformal_box)
         self.amr_conformal_layout.addStretch()
         self.AMR_layout.addLayout(self.amr_conformal_layout)
@@ -1918,14 +1912,9 @@ class MeshTab(QWidget):
         self.complex_coarse_box.setCurrentIndex(
             0 if get_preference_bool(self.MainWindow.APP_NAME, "complex_coarse_solve", True) else 1)
         self.complex_coarse_box.setToolTip(
-            "Yes: the sparse direct coarse solve factorizes the full complex system.\n"
-            "No: only its real part (Palace default), which ignores absorbing boundaries,\n"
-            "port resistances and losses - the iterative solver then needs more and more\n"
-            "iterations as radiation grows with frequency, up to not converging at all.\n"
-            "An unconverged frequency gets wrong S-parameters, and this can happen at a\n"
-            "single low frequency too. Yes (default for every model) converges in far fewer\n"
-            "iterations, with the same results and the same or shorter run time, but needs\n"
-            "more peak RAM: 1.0-1.6x at order 2, 1.5-1.9x at order 1, depending on the model."
+            "Keep Yes (the default). No saves RAM, but some frequencies may then\n"
+            "not converge and get wrong S-parameters. Choose No only if the model\n"
+            "doesn't fit into memory."
         )
         self.complex_coarse_layout.addWidget(self.complex_coarse_box)
         self.complex_coarse_layout.addStretch()
@@ -3738,10 +3727,8 @@ class PreferencesDialog(QDialog):
         self.complex_coarse_combo.setCurrentIndex(
             0 if get_preference_bool(self.app_name, "complex_coarse_solve", True) else 1)
         complex_coarse_tooltip = (
-            "Default for new projects: Palace's sparse direct coarse solve factorizes the\n"
-            "full complex system instead of only its real part. Prevents frequencies that\n"
-            "don't converge and get wrong S-parameters, at 1.0-1.6x (order 2) / 1.5-1.9x\n"
-            "(order 1) peak RAM, depending on the model. Choose No only if memory is short.")
+            "Default for new projects. Keep Yes: with No, some frequencies may not\n"
+            "converge and get wrong S-parameters. Choose No only if memory is short.")
         complex_coarse_label.setToolTip(complex_coarse_tooltip)
         self.complex_coarse_combo.setToolTip(complex_coarse_tooltip)
         # an older gds2palace hardcodes the Palace default, so the choice would have no effect
@@ -3763,11 +3750,8 @@ class PreferencesDialog(QDialog):
             1 if get_preference_bool(self.app_name, "adaptive_mesh_conformal", False) else 0)
         amr_conformal_tooltip = (
             "Default for new projects (Mesh and Boundaries tab, advanced configuration):\n"
-            "with AMR iterations > 0, refine the mesh conformally instead of Palace's\n"
-            "default nonconformal (hanging-node) refinement.\n"
-            "Converged in fewer AMR iterations in the test cases so far (D-band balun:\n"
-            "2 iterations gave about the result of 4 nonconformal ones, in half the time),\n"
-            "but the mesh cell count grows faster per iteration.")
+            "with AMR iterations > 0, refine the mesh conformally. May need fewer AMR\n"
+            "iterations, but the mesh grows faster per iteration.")
         amr_conformal_label.setToolTip(amr_conformal_tooltip)
         self.amr_conformal_combo.setToolTip(amr_conformal_tooltip)
         amr_conformal_row.addWidget(self.amr_conformal_combo)

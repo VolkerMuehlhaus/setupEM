@@ -771,8 +771,8 @@ class MeshTab(QWidget):
         self.heat_flux_layout.addWidget(self.heat_flux_label)
         self.heat_flux_checkbox = QCheckBox("Heat flux and temperature gradient")
         self.heat_flux_checkbox.setToolTip(
-            "Also write the heat flux (W/m²) and the temperature gradient (K/m) to the result file, per body:\n"
-            "they keep their jumps at material interfaces. Costs a few seconds, the result file gets about 50 % larger.")
+            "Also write the heat flux (W/m²) and the temperature gradient (K/m) to the result file.\n"
+            "The result file gets about 50 % larger.")
         self.heat_flux_layout.addWidget(self.heat_flux_checkbox)
         self.heat_flux_layout.addStretch()
         self.Elmer_layout.addLayout(self.heat_flux_layout)

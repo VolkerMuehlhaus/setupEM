@@ -797,11 +797,10 @@ class FileInputTab(QWidget):
         self.fill_factor_box.addItems(["enabled", "disabled"])
         self.fill_factor_box.setCurrentText("disabled")
         self.fill_factor_box.setToolTip(
-            "Via array merging fills the gaps between vias with via material, so a merged\n"
-            "via array conducts better than the real one. When enabled, the conductivity of\n"
-            "each merged via polygon (heat conductivity for thermal models) is multiplied by\n"
-            "its fill factor (original via area / merged polygon area). Only has an effect\n"
-            "when via array merging is enabled.")
+            "Merging fills the gaps between vias with via material, so a merged via\n"
+            "array conducts better than the real one. Enabled: scale it down by its\n"
+            "fill factor, so it conducts like the original array (also heat in thermal\n"
+            "models). Only with via array merging.")
         self.fill_factor_label2 = QLabel(" (conductivity × via fill factor)", self)
         self.fill_factor_layout.addWidget(self.fill_factor_label1)
         self.fill_factor_layout.addWidget(self.fill_factor_box)
