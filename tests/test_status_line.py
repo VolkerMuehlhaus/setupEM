@@ -115,3 +115,34 @@ def test_amr_stopped_by_tolerance(tab):
                  "Completed 1 iteration of adaptive mesh refinement (AMR):"]:
         tab._parse_palace_status_line(line)
     assert "AMR iteration: 1/5" in tab.status_line.text()
+
+
+PS_ARGS = """\
+ 4000000 /opt/palace/bin/palace-x86_64.bin config.json
+ 3000000 /home/u/venv/palace/lib/python3.12/site-packages/palace_solver/bin/palace-real config.json
+ 2000000 /usr/lib/palace/bin/palace-aarch64.bin config.json
+    9000 bash ./run_sim
+    5000 /home/u/venv/palace/bin/python /home/u/venv/palace/bin/palace --np 2 config.json
+"""
+
+
+def test_memory_counts_every_palace_build(tab, monkeypatch):
+    """The Apptainer image runs palace-x86_64.bin, the pip package palace-solver palace-real: both count,
+    the run_sim shell and the palace launcher script don't."""
+    from setupEM import setupEM as module
+
+    class Result:
+        stdout = PS_ARGS
+
+    monkeypatch.setattr(module.subprocess, "run", lambda *a, **k: Result())
+    assert tab._measure_palace_memory_gb() == pytest.approx(9000000 / 1024 / 1024)
+
+
+def test_pkill_runs_without_a_shell_and_names_every_palace_build():
+    """No 'bash -c': a shell with the names in its own command line was killed by its own pkill."""
+    from setupEM.setupEM import palace_pkill_commands
+    kill_palace, kill_run_palace = palace_pkill_commands(wsl=True)
+    assert kill_palace == ["wsl.exe", "-e", "pkill", "-f",
+                           "palace-x86_64|palace-aarch64|palace-arm64|palace-real"]
+    assert kill_run_palace == ["wsl.exe", "-e", "pkill", "-f", "run_palace"]
+    assert palace_pkill_commands(wsl=False)[0][0] == "pkill"

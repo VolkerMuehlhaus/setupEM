@@ -3,7 +3,7 @@ These scripts support the workflow when using gds2palace with the AWS Palace sol
 **combine_extend_snp.py** is a script to search for Palace S-parameter result files (port-S.csv) and convert them to the standard Touchstone SnP file format. The script will start searching at the current directory, and search through all directory levels below. If S-parameters include low frequency data, it will also run DC data extrapolation to provide a 0 Hz result, and save that into another file with suffix "_dc.snp"
 If port geometry information is available, as created by the latest version of gds2palace, an additional file with de-embedded results is created. This is an experimental feature, it adds port de-embedding for lumped ports by cascading negative series L at each port.
 
-**combine_snp** is the shell script to run the combine_extend_snp.py Python script, if a Python venv named "palace" exists will all the Python libraries required for the gds2palace workflow, including scikit-rf. Please modify this as required for your environment.
+**combine_snp** is the shell script to run the combine_extend_snp.py Python script, if a Python venv named "palace" exists with gds2palace and scikit-rf installed. A model written by gds2palace 0.10.0 or later carries its own combine_extend_snp.py, which combine_snp runs; older models use the one of the installed gds2palace. Please modify this as required for your environment.
 
 **run_palace** is the script that was used during development to run Palace from an apptainer (container) file ~/palace.sif, using 8 core parallel simulation. Please modify this as required for your environment. A description how to create the Palace apptainer (container) for Palace can be found here: https://awslabs.github.io/palace/stable/install/
 

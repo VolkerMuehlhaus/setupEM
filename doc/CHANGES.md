@@ -11,15 +11,23 @@ The main new features of the last months, with the version that brought them:
 
 Each dated section below lists the new features first, then changed behaviour, then fixes.
 
-# What's New - from December 1, 2026 (not released yet)
+# What's New - from December 1, 2026 (setupEM 0.21.1, not released yet)
 
 ## New
+
+**Check the solver installation.** setupEM: **Simulator > Check Solver Installation** checks the selected solver; setupThermal: **Tools > Check Elmer Installation**. Each solves small test models and compares them with stored values, and ends with "Palace is ready" / "Elmer is ready" or what failed. Palace: a thru line with `run_palace` and `combine_snp`, in WSL on Windows; without Palace on Linux, a button installs it without sudo from the pip package palace-solver, on Windows it points to the Windows installer. Elmer: a thermal model and (setupEM) an EM model with ElmerGrid and ElmerSolver, also on 2 MPI processes; it names an Elmer build without MUMPS, which Elmer EM models need. Needs gds2palace 0.13.2.
 
 **Stackup Editor: date of the last change.** On every save, the editor adds the date as the last line of the file description ("Last changed: YYYY-MM-DD"). setupEM and setupThermal show it with the description below the stackup file name. The date is not part of the editable description text.
 
 **Bundled IHP stackups:** the SG13G2 stackups have a new thermal-only layer, `EMITTER_CONTACT` (GDS 322), for the direct connection of an npn13G2's emitter to Metal1 (drawn by the KLayout plug-in's thermal export). EM models are unchanged. All bundled IHP stackups show the date of their last change.
 
+## Changed
+
+**RAM estimate for AMR updated to Palace 0.19 and 0.20.** The estimate next to **AMR maximum DOF** came from older Palace runs and was about twice the peak RAM that Palace 0.20 needs. It now comes from 207 runs with Palace 0.19 and 0.20 and has its own numbers for order 1, 2 and 3: typical for Palace 0.20, up to the value for Palace 0.19, which needs about 1.6 times as much (the version of the pip package palace-solver). At the default 2 million DOF and order 2: about 18 GB, up to 32 GB (before: 38 GB, up to 50 GB). The memory stop warning uses the upper value.
+
 ## Fixes
+
+**Memory display and memory limit with every Palace build.** The memory on the status line and the "Stop Palace if memory exceeds" limit only found Palace's own x86 build (`palace-x86_64`). With the pip package palace-solver (`palace-real`) or Palace on ARM, the memory showed n/a and the limit never stopped Palace. Under WSL, the limit's fallback that stops `run_palace` when no Palace process is found never ran. The `combine_snp` in `scripts` uses the installed gds2palace for models older than gds2palace 0.10.0.
 
 **Layout preview: reference plane labels.** With a reference plane shift as long as the uniform feed, the labels of the reference plane and of the feed end were drawn on top of each other (xmax, ymax). Now one label names both lines ("= end of uniform feed"), and the labels of xmin and xmax no longer run into each other.
 

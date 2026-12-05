@@ -130,25 +130,24 @@ def simulation_ports_to_struct (simulation_ports):
 
 
 
-# Palace peak memory (summed over all MPI ranks) vs. degrees of freedom, least-squares
-# fit over 92 existing order-2 Palace runs (8 and 16 MPI ranks) in the gds2palace repo's
-# palace.json results: typical = offset + slope * MDOF; worst case uses the largest
-# per-MDOF ratio seen among those runs. Order 1 needs more memory per DOF, order 3 less
-# (too few runs of either to fit separately).
-_RAM_FIT_OFFSET_GB = 0.5
-_RAM_FIT_GB_PER_MDOF = 11.7
-_RAM_WORST_GB_PER_MDOF = 15.4
-
-# The fit above predates settings['complex_coarse_solve'] (all those runs factorized only
-# the real part of the system). Factorizing the complex system instead raises peak RAM by a
-# model-dependent factor. Measured with the same model on vs. off (hpz2, 16 ranks, gds2palace
-# test_data/maxits_repro and test_data/complex_coarse_solve):
-#   order 1: D-band GCPW 15.1 -> 28.9 GB (x1.9), GF180 inductor 6.3 -> 9.5 GB (x1.51)
-#   order 2: L6n2 inductor x1.0, D-band GCPW x1.2 (vs. the fit), balun_mim 3/2/1 um and MIM
-#            x1.31-1.35, Butler matrix 9.5 -> 15.6 GB (x1.64)
-# Each factor is the largest seen for that order, so the estimate doesn't come out too low.
-# Order 3 (not measured) reuses the order-2 factor.
-_RAM_COMPLEX_COARSE_FACTOR = {1: 1.9, 2: 1.6, 3: 1.6}
+# Palace peak memory, summed over all MPI ranks, against degrees of freedom: (offset in GB, GB per million DOF) per
+# FEM order. Least-squares fits of 207 runs on hpz2 on 2026-12-05, all with 16 MPI ranks and the complex coarse
+# solve (gds2palace's default): the mesh convergence studies, the L6n2 models, the conductor model study and four
+# AMR models, up to 4.5 million DOF at order 2 and 11 million at order 3.
+# - typical: Palace 0.20, the version of the installers' container (114 runs at order 2, within 0.86-1.19 of the fit);
+# - upper bound: Palace 0.19, the version of the pip package palace-solver (the no-sudo route). For the same model
+#   and mesh, 0.19 needs about 1.6 times the memory of 0.20 (0.20/0.19 = 0.63 in 56 pairs at order 2, 0.48 at order 1).
+#   Its slope is the largest measured ratio, so no 0.19 or 0.20 run lies above it.
+# Order 1 and 3 come from few runs (6 and 4 per version, one model family each; order 1 only up to 0.35 million DOF).
+# Without the complex coarse solve the same numbers are used: earlier A/B runs never needed more memory with it off
+# (order 2: 1.0-1.6 times less). The earlier fit (11.7 GB per million DOF times 1.6 for the complex coarse solve,
+# from Palace 0.18 runs) was about twice the measured peak of Palace 0.20.
+_RAM_TYPICAL = {1: (1.2, 16.3), 2: (0.7, 8.9), 3: (1.2, 4.7)}
+_RAM_UPPER = {1: (1.8, 43.3), 2: (1.6, 15.0), 3: (2.0, 6.9)}
+_RAM_NOTE_TOOLTIP = ("Estimated peak RAM of Palace at this number of degrees of freedom, summed over all MPI ranks.\n"
+                     "Typical: Palace 0.20, the version of the installers' container. Up to: Palace 0.19, the\n"
+                     "version of the pip package palace-solver, which needs about 1.6 times as much.\n"
+                     "Measured with 16 MPI ranks; fewer ranks usually need somewhat less.")
 
 # readable on both the light and the dark Windows palette; the note also starts with a
 # warning sign so the over-limit state isn't signalled by color alone. The normal style
@@ -157,48 +156,61 @@ _RAM_COMPLEX_COARSE_FACTOR = {1: 1.9, 2: 1.6, 3: 1.6}
 _RAM_NOTE_STYLE_OVER_LIMIT = "color: #d35400; font-weight: bold;"
 _RAM_NOTE_STYLE_NORMAL = "color: palette(window-text); font-weight: normal;"
 
+# Palace solver binaries, one process per MPI rank: palace-x86_64.bin for Palace's own build (Apptainer image,
+# Spack), palace-aarch64.bin or palace-arm64.bin on ARM, palace-real for the pip package palace-solver. The
+# memory poll sums their RSS, the RAM limit kills them.
+PALACE_PROCESS_NAMES = ("palace-x86_64", "palace-aarch64", "palace-arm64", "palace-real")
 
-def amr_ram_estimate_gb(max_dof_text, factor=1.0):
-    """(typical, worst case) estimated Palace peak RAM in GB for an AMR maximum DOF
-    value, or None if max_dof_text isn't an integer. factor scales both, e.g. for the
-    complex coarse solve (see _RAM_COMPLEX_COARSE_FACTOR)."""
+
+def is_palace_process(command_line):
+    """True if a command line (ps -o args) runs one of the Palace solver binaries."""
+    return any(name in command_line for name in PALACE_PROCESS_NAMES)
+
+
+def palace_pkill_commands(wsl):
+    """Commands that kill the running Palace solver processes, and the one that kills run_palace instead when
+    pkill found none. pkill runs without a shell (wsl.exe -e on Windows): a 'bash -c "pkill -f palace-x86_64 ..."'
+    has the names in its own command line, so pkill killed its own shell and later names were never tried."""
+    prefix = ["wsl.exe", "-e"] if wsl else []
+    return (prefix + ["pkill", "-f", "|".join(PALACE_PROCESS_NAMES)],
+            prefix + ["pkill", "-f", "run_palace"])
+
+
+def amr_ram_estimate_gb(max_dof_text, order=2):
+    """(typical, upper bound) estimated Palace peak RAM in GB for an AMR maximum DOF value at FEM order 1, 2 or 3,
+    or None if max_dof_text isn't an integer. See _RAM_TYPICAL and _RAM_UPPER."""
     try:
         mdof = int(max_dof_text) / 1e6
     except ValueError:
         return None
-    return (factor * (_RAM_FIT_OFFSET_GB + _RAM_FIT_GB_PER_MDOF * mdof),
-            factor * (_RAM_FIT_OFFSET_GB + _RAM_WORST_GB_PER_MDOF * mdof))
+    (a, b), (c, d) = _RAM_TYPICAL.get(order, _RAM_TYPICAL[2]), _RAM_UPPER.get(order, _RAM_UPPER[2])
+    return a + b * mdof, c + d * mdof
 
 
-def amr_ram_note_text(max_dof_text, factor=1.0):
+def amr_ram_note_text(max_dof_text, order=2):
     """Short one-line RAM estimate for an AMR maximum DOF value ("" if not an integer)."""
-    estimate = amr_ram_estimate_gb(max_dof_text, factor)
+    estimate = amr_ram_estimate_gb(max_dof_text, order)
     if estimate is None:
         return ""
     typical, worst = estimate
     return f"~{typical:.0f} GB RAM (up to {worst:.0f} GB)"
 
 
-def update_amr_ram_estimate(max_dof_text, ram_limit_text, note_label, order=2, complex_coarse_solve=False):
+def update_amr_ram_estimate(max_dof_text, ram_limit_text, note_label, order=2):
     """Show the estimated Palace peak RAM for an AMR maximum DOF value in note_label,
-    as a warning if the worst case exceeds the "Stop Palace if memory exceeds" limit."""
-    factor = _RAM_COMPLEX_COARSE_FACTOR.get(order, 1.6) if complex_coarse_solve else 1.0
-    estimate = amr_ram_estimate_gb(max_dof_text, factor)
+    as a warning if the upper bound exceeds the "Stop Palace if memory exceeds" limit."""
+    estimate = amr_ram_estimate_gb(max_dof_text, order)
     try:
         limit = float(ram_limit_text)
     except ValueError:
         limit = None
     over_limit = estimate is not None and limit is not None and estimate[1] > limit
 
-    note = amr_ram_note_text(max_dof_text, factor)
-    order_hint = {1: "more", 3: "less"}.get(order)
-    if note and complex_coarse_solve:
-        note += " incl. complex coarse solve"
-    if note and order_hint:
-        note += f" for N=2, N={order} needs {order_hint}"
+    note = amr_ram_note_text(max_dof_text, order)
     if over_limit:
         note = f"⚠ {note} - above {limit:g} GB memory stop limit"
     note_label.setText(note)
+    note_label.setToolTip(_RAM_NOTE_TOOLTIP if note else "")
     note_label.setStyleSheet(_RAM_NOTE_STYLE_OVER_LIMIT if over_limit else _RAM_NOTE_STYLE_NORMAL)
 
 
@@ -1677,14 +1689,10 @@ class MeshTab(QWidget):
         self.conductor_model_box.setToolTip(
             # Qt tooltips don't auto-wrap plain text - only explicit "\n" breaks
             # a line, so this is wrapped by hand rather than left as one long line.
-            "Surface impedance: fastest. Accurate for inductance, coupling, resonances,\n"
-            "match and balance. Loss is less accurate: peak Q of coils on\n"
-            "TopMetal1/TopMetal2 is 18-30 % too high.\n"
-            "Solve inside: conductors meshed as volumes. For Q and loss while\n"
-            "designing, a few percent pessimistic at a 2 um mesh, 1.25-1.7x the run time.\n"
-            "Solve inside + skin layers: thin layers along the conductor faces resolve\n"
-            "the skin effect. For final Q and loss numbers, within about 3 %,\n"
-            "1.5-3.5x the run time of the surface model."
+            "Surface impedance: fastest. Good for inductance, coupling, resonances,\n"
+            "match and balance; Q too high (loss too low).\n"
+            "Solve inside: conductors meshed as volumes. For Q and loss while designing.\n"
+            "Solve inside + skin layers: most accurate loss, for final Q numbers. Slowest."
         )
         self.conductor_model_layout.addWidget(self.conductor_model_box)
         self.conductor_model_layout.addStretch()
@@ -1881,11 +1889,9 @@ class MeshTab(QWidget):
         self.amr_conformal_box.setCurrentIndex(
             1 if get_preference_bool(self.MainWindow.APP_NAME, "adaptive_mesh_conformal", False) else 0)
         self.amr_conformal_box.setToolTip(
-            "No: Palace's default nonconformal (hanging-node) AMR refinement.\n"
-            "Yes: conformal refinement. Converged in fewer AMR iterations in the test cases\n"
-            "so far (D-band balun: 2 iterations gave about the result of 4 nonconformal ones,\n"
-            "in half the time), but the mesh cell count grows faster per iteration.\n"
-            "Only used with Adaptive mesh iterations > 0.")
+            "No: Palace's default AMR refinement.\n"
+            "Yes: conformal refinement. May need fewer AMR iterations, but the mesh\n"
+            "grows faster per iteration. Only used with Adaptive mesh iterations > 0.")
         self.amr_conformal_layout.addWidget(self.amr_conformal_box)
         self.amr_conformal_layout.addStretch()
         self.AMR_layout.addLayout(self.amr_conformal_layout)
@@ -1906,14 +1912,9 @@ class MeshTab(QWidget):
         self.complex_coarse_box.setCurrentIndex(
             0 if get_preference_bool(self.MainWindow.APP_NAME, "complex_coarse_solve", True) else 1)
         self.complex_coarse_box.setToolTip(
-            "Yes: the sparse direct coarse solve factorizes the full complex system.\n"
-            "No: only its real part (Palace default), which ignores absorbing boundaries,\n"
-            "port resistances and losses - the iterative solver then needs more and more\n"
-            "iterations as radiation grows with frequency, up to not converging at all.\n"
-            "An unconverged frequency gets wrong S-parameters, and this can happen at a\n"
-            "single low frequency too. Yes (default for every model) converges in far fewer\n"
-            "iterations, with the same results and the same or shorter run time, but needs\n"
-            "more peak RAM: 1.0-1.6x at order 2, 1.5-1.9x at order 1, depending on the model."
+            "Keep Yes (the default). No saves RAM, but some frequencies may then\n"
+            "not converge and get wrong S-parameters. Choose No only if the model\n"
+            "doesn't fit into memory."
         )
         self.complex_coarse_layout.addWidget(self.complex_coarse_box)
         self.complex_coarse_layout.addStretch()
@@ -1921,9 +1922,6 @@ class MeshTab(QWidget):
         # solver_maxits/solver_tol have no widgets here - they come from
         # Preferences > Palace, see save_values()
 
-        # the RAM estimate next to "AMR maximum DOF" depends on this choice
-        self.complex_coarse_box.currentIndexChanged.connect(self.update_amr_ram_note)
-        self.update_amr_ram_note()
 
         def on_show_advanced_changed(value):
             show = (value == "Yes")
@@ -2164,19 +2162,13 @@ class MeshTab(QWidget):
 
     def update_amr_ram_note(self, *_):
         # the memory stop limit is a preference, so re-read it on every update
-        # (MainWindow also calls this after the Preferences dialog closes)
-        # complex_coarse_box doesn't exist yet on the first call during __init__
-        # (built after the "AMR maximum DOF" row), and only counts
-        # when the installed gds2palace actually applies the setting
-        complex_coarse_box = getattr(self, "complex_coarse_box", None)
-        complex_coarse = (bool(PALACE_LINEAR_SOLVER_SETTINGS) and complex_coarse_box is not None
-                          and complex_coarse_box.currentIndex() == 0)
+        # (MainWindow also calls this after the Preferences dialog closes). The estimate is measured with the
+        # complex coarse solve; without it, Palace never needed more, so the setting doesn't change the estimate.
         update_amr_ram_estimate(
             self.amr_maxdof_edit.text(),
             get_preference(self.MainWindow.APP_NAME, "palace_max_ram_gb", "100"),
             self.amr_ram_note,
-            order=self.mesh_order_box.currentIndex() + 1,
-            complex_coarse_solve=complex_coarse)
+            order=self.mesh_order_box.currentIndex() + 1)
 
     def on_meshorder_changed(self, value):
     # callback when mesh order changed, so that we can show/hide edit fields
@@ -2536,8 +2528,8 @@ class CreateModelTab(CreateModelTabBase):
     # memory usage" log lines - real-world comparisons showed that figure can be
     # inaccurate. Instead self._status_mem_gb is measured directly from the OS by
     # _poll_palace_memory()/_measure_palace_memory_gb() (below), on a QTimer, summing the
-    # real RSS of the actual palace-x86_64 process(es) (one per MPI rank) - the same
-    # process name _kill_palace_process_for_ram_limit() already pkills by.
+    # real RSS of the actual Palace solver process(es) (one per MPI rank,
+    # PALACE_PROCESS_NAMES) - the same names _kill_palace_process_for_ram_limit() pkills by.
     _RE_MPI = re.compile(r"Running with (\d+) MPI processes")
     # run_sim of a model with port walls solves the calibration standards first, then the model, and says so:
     #   "calibration standard 1 of 2: cal_xmin_L, 3 frequencies", "  reused, solved ...", "device model"
@@ -2803,14 +2795,15 @@ class CreateModelTab(CreateModelTabBase):
             self._update_status_line()
 
     def _measure_palace_memory_gb(self):
-        """Return the summed RSS, in GB, of every palace-x86_64 process currently
-        running (one per MPI rank - apptainer exec ~/palace_NNN.sif palace -np N
-        config.json), or None if none can be found or the query itself fails.
+        """Return the summed RSS, in GB, of every Palace solver process currently
+        running (one per MPI rank, see PALACE_PROCESS_NAMES: palace-x86_64.bin in
+        the Apptainer image, palace-real from the pip package palace-solver), or
+        None if none can be found or the query itself fails.
         Matches on the process's full command line ("args"), the same way
-        _kill_palace_process_for_ram_limit() already pkills it (pkill -f
-        palace-x86_64), rather than the kernel-truncated 15-char "comm" name (real
-        binary name observed on a live run: palace-x86_64.bin under
-        /opt/palace/bin/, launched via mpirun -n N under hydra_pmi_proxy).
+        _kill_palace_process_for_ram_limit() pkills it (pkill -f), rather than the
+        kernel-truncated 15-char "comm" name (real binary name observed on a live
+        run: palace-x86_64.bin under /opt/palace/bin/, launched via mpirun -n N
+        under hydra_pmi_proxy).
 
         Deliberately does NOT filter with awk/grep on the ps command line itself:
         wsl.exe reconstructs and re-parses everything after "--" through an extra
@@ -2838,7 +2831,7 @@ class CreateModelTab(CreateModelTabBase):
         total_kb = 0
         for line in result.stdout.splitlines():
             rss_str, _, args = line.strip().partition(" ")
-            if "palace-x86_64" not in args:
+            if not is_palace_process(args):
                 continue
             try:
                 total_kb += int(rss_str)
@@ -2904,15 +2897,10 @@ class CreateModelTab(CreateModelTabBase):
         at the cost of combine_snp not getting to run in that fallback.
         """
         try:
-            if os.name == "nt":
-                run_path = self.run_folder("palace_model")
-                wsl_run_path = self._windows_to_wsl_path(run_path)
-                subprocess.run(
-                    ["wsl.exe", "--cd", wsl_run_path, "--", "bash", "-lc",
-                     "pkill -f palace-x86_64 || pkill -f run_palace"],
-                    capture_output=True, text=True, timeout=10)
-            else:
-                subprocess.run(["pkill", "-f", "palace-x86_64"], capture_output=True, text=True, timeout=10)
+            kill_palace, kill_run_palace = palace_pkill_commands(wsl=os.name == "nt")
+            result = subprocess.run(kill_palace, capture_output=True, text=True, timeout=10)
+            if result.returncode == 1:    # pkill: no process matched
+                subprocess.run(kill_run_palace, capture_output=True, text=True, timeout=10)
         except (subprocess.TimeoutExpired, OSError) as e:
             self.log_area.appendPlainText(f"⚠️ Could not signal the Palace process directly: {e}\n")
 
@@ -3720,6 +3708,7 @@ class PreferencesDialog(QDialog):
         self.amr_maxdof_edit.textChanged.connect(
             lambda text: self.amr_ram_note.setText(amr_ram_note_text(text)))
         self.amr_ram_note.setText(amr_ram_note_text(self.amr_maxdof_edit.text()))
+        self.amr_ram_note.setToolTip(_RAM_NOTE_TOOLTIP + "\nFor order 2; the Mesh tab shows it for the model's order.")
         self.palace_max_ram_edit = add_row(
             palace_form, "Stop Palace if memory exceeds (GB)", "palace_max_ram_gb", "100",
             tooltip=("Terminates the solver once its reported memory usage exceeds this,\n"
@@ -3738,10 +3727,8 @@ class PreferencesDialog(QDialog):
         self.complex_coarse_combo.setCurrentIndex(
             0 if get_preference_bool(self.app_name, "complex_coarse_solve", True) else 1)
         complex_coarse_tooltip = (
-            "Default for new projects: Palace's sparse direct coarse solve factorizes the\n"
-            "full complex system instead of only its real part. Prevents frequencies that\n"
-            "don't converge and get wrong S-parameters, at 1.0-1.6x (order 2) / 1.5-1.9x\n"
-            "(order 1) peak RAM, depending on the model. Choose No only if memory is short.")
+            "Default for new projects. Keep Yes: with No, some frequencies may not\n"
+            "converge and get wrong S-parameters. Choose No only if memory is short.")
         complex_coarse_label.setToolTip(complex_coarse_tooltip)
         self.complex_coarse_combo.setToolTip(complex_coarse_tooltip)
         # an older gds2palace hardcodes the Palace default, so the choice would have no effect
@@ -3763,11 +3750,8 @@ class PreferencesDialog(QDialog):
             1 if get_preference_bool(self.app_name, "adaptive_mesh_conformal", False) else 0)
         amr_conformal_tooltip = (
             "Default for new projects (Mesh and Boundaries tab, advanced configuration):\n"
-            "with AMR iterations > 0, refine the mesh conformally instead of Palace's\n"
-            "default nonconformal (hanging-node) refinement.\n"
-            "Converged in fewer AMR iterations in the test cases so far (D-band balun:\n"
-            "2 iterations gave about the result of 4 nonconformal ones, in half the time),\n"
-            "but the mesh cell count grows faster per iteration.")
+            "with AMR iterations > 0, refine the mesh conformally. May need fewer AMR\n"
+            "iterations, but the mesh grows faster per iteration.")
         amr_conformal_label.setToolTip(amr_conformal_tooltip)
         self.amr_conformal_combo.setToolTip(amr_conformal_tooltip)
         amr_conformal_row.addWidget(self.amr_conformal_combo)
@@ -4067,6 +4051,16 @@ class MainWindow(MainWindowBase):
         self.optionPalace.setChecked(True)
         self.simulator_menu.addActions(simulator_group.actions())
         self.simulator_menu.setToolTipsVisible(True)
+
+        # solver installation: gds2palace's check_palace / check_elmer, see solver_check.py
+        self.simulator_menu.addSeparator()
+        self.check_solver_action = QAction("Check Solver Installation...", self)
+        self.check_solver_action.setToolTip(
+            "Solve small test models with the selected solver (Palace or Elmer) and compare with stored results. "
+            "Without the solver, it says how to install it.")
+        self.check_solver_action.triggered.connect(
+            lambda: self.check_solver_installation("Elmer" if self.ElmerMode else "Palace"))
+        self.simulator_menu.addAction(self.check_solver_action)
         self._update_in_place_menu()
 
 

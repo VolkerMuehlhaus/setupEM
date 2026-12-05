@@ -771,8 +771,8 @@ class MeshTab(QWidget):
         self.heat_flux_layout.addWidget(self.heat_flux_label)
         self.heat_flux_checkbox = QCheckBox("Heat flux and temperature gradient")
         self.heat_flux_checkbox.setToolTip(
-            "Also write the heat flux (W/m²) and the temperature gradient (K/m) to the result file, per body:\n"
-            "they keep their jumps at material interfaces. Costs a few seconds, the result file gets about 50 % larger.")
+            "Also write the heat flux (W/m²) and the temperature gradient (K/m) to the result file.\n"
+            "The result file gets about 50 % larger.")
         self.heat_flux_layout.addWidget(self.heat_flux_checkbox)
         self.heat_flux_layout.addStretch()
         self.Elmer_layout.addLayout(self.heat_flux_layout)
@@ -1727,6 +1727,15 @@ class MainWindow(MainWindowBase):
         self._restore_window_layout()
 
     # ---------- Menu actions ----------
+
+    def create_additional_tools_actions(self, tools_menu):
+        # Elmer's thermal smoke test (gds2palace's check_elmer --thermal-only), see solver_check.py
+        tools_menu.addSeparator()
+        self.check_elmer_action = QAction("Check Elmer Installation...", self)
+        self.check_elmer_action.setToolTip("Solve a small thermal model with ElmerGrid and ElmerSolver and compare "
+                                           "with stored results. Without Elmer, it says how to install it.")
+        self.check_elmer_action.triggered.connect(lambda: self.check_solver_installation("Elmer", thermal_only=True))
+        tools_menu.addAction(self.check_elmer_action)
 
     def show_version(self):
         setupEM_version = self.get_setupEM_version()
