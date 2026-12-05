@@ -17,20 +17,24 @@
 ########################################################################
 
 """
-palace_setup.py
+solver_check.py
 
-Simulator > Check Palace Installation...: runs gds2palace's check_palace (the smoke test: a small
-thru line through run_palace and combine_snp, compared with stored values) and shows its output in a
-window. When the check finds no Palace, the window offers the one install route for this machine: on
-Linux a button that runs gds2palace's install_palace (Palace from the pip package palace-solver, no
-sudo), on Windows the Windows installer, which installs Palace in WSL. Both scripts come with
-gds2palace 0.13.2 and newer.
+setupEM's Simulator > Check Solver Installation... and setupThermal's Tools > Check Elmer
+Installation...: run gds2palace's smoke test of the solver and show its output in a window.
 
-The scripts are run as files of the installed gds2palace, not with python -m gds2palace.scripts.X:
-an editable install of gds2palace can't import gds2palace.scripts, and in WSL there is no gds2palace
-at all. On Windows the check runs in WSL with WSL's python3 (check_palace needs only the standard
-library), the test data is passed by its /mnt path, and run_palace and combine_snp are the ones on
-the PATH of a WSL login shell, as for a real run.
+- Palace: gds2palace's check_palace (a small thru line through run_palace and combine_snp, compared
+  with stored values). On Windows it runs in WSL, with WSL's python3 (check_palace needs only the
+  standard library) and the run_palace and combine_snp of a WSL login shell, as for a real run.
+- Elmer: gds2palace's check_elmer (a small thermal model and, in setupEM, a small EM model, through
+  ElmerGrid and ElmerSolver, compared with stored values). Elmer runs natively on Windows and Linux,
+  as setupEM's run_elmer does.
+
+When the check finds no solver, the window offers the one install route of this machine: for Palace
+on Linux a button that runs gds2palace's install_palace (the pip package palace-solver, no sudo); for
+Palace on Windows the Windows installer, which installs Palace in WSL; for Elmer the Elmer installer
+or package, which gds2palace can't install. The scripts come with gds2palace 0.13.2 and newer and are
+run as files of the installed gds2palace, not with python -m gds2palace.scripts.X: an editable install
+of gds2palace can't import gds2palace.scripts, and in WSL there is no gds2palace at all.
 """
 
 import importlib.util
@@ -42,8 +46,20 @@ from PySide6.QtCore import QProcess, QProcessEnvironment, Qt
 from PySide6.QtGui import QFont, QFontDatabase
 from PySide6.QtWidgets import QDialog, QHBoxLayout, QLabel, QPlainTextEdit, QPushButton, QVBoxLayout
 
-SCRIPTS_MIN_VERSION = "0.13.2"   # first gds2palace with check_palace and install_palace
+SCRIPTS_MIN_VERSION = "0.13.2"   # first gds2palace with check_palace, install_palace and check_elmer
 
+# what the checks print when there is no solver (exit code 2)
+NO_PALACE = "no run_palace on PATH"
+NO_ELMER = "Elmer not found"
+
+PALACE_MISSING_WINDOWS = ("No Palace found in WSL. The Windows installer of gds2palace installs it there "
+                          "(scripts/install_windows in the gds2palace repository).")
+PALACE_MISSING_LINUX = ("No Palace found. Install it without sudo, from the pip package palace-solver, with the "
+                        "button below. On a machine with sudo, the Linux installer of gds2palace can install the "
+                        "Apptainer container instead (scripts/install_linux).")
+ELMER_MISSING = ("No Elmer found. Install Elmer FEM from https://www.elmerfem.org/ (on Windows with its installer, "
+                 "then set ELMER_HOME to its folder; on Linux with your distribution's Elmer package), and "
+                 "restart this program.")
 
 
 def gds2palace_dir():
@@ -70,13 +86,16 @@ def find_script(name, package_dir=None):
     return None
 
 
-def smoke_testdata(package_dir=None):
-    """The folder of the smoke test model that ships with gds2palace, or None."""
+def smoke_testdata(name="palace_smoke", package_dir=None):
+    """The folder of a smoke test model that ships with gds2palace (palace_smoke, elmer_smoke), or None."""
     package_dir = package_dir or gds2palace_dir()
     if package_dir is None:
         return None
-    folder = os.path.join(package_dir, "testdata", "palace_smoke")
-    return folder if os.path.isfile(os.path.join(folder, "config.json")) else None
+    folder = os.path.join(package_dir, "testdata", name)
+    for marker in ("config.json", "expected.json"):
+        if os.path.isfile(os.path.join(folder, marker)):
+            return folder
+    return None
 
 
 def windows_to_wsl_path(win_path):
@@ -88,14 +107,15 @@ def windows_to_wsl_path(win_path):
     return f"/mnt/{drive.lower()}/{rest.replace(chr(92), '/').lstrip('/')}"
 
 
-def check_command(script, testdata, wsl):
-    """(program, arguments) that run the smoke test. In WSL: a login shell, so that run_palace and
+def check_command(script, testdata, wsl, extra=()):
+    """(program, arguments) that run a smoke test. In WSL: a login shell, so that run_palace and
     combine_snp are found as for a real run, and -e, so that wsl.exe passes the line unchanged."""
     if wsl:
         line = (f"python3 -u {shlex.quote(windows_to_wsl_path(script))}"
                 f" --testdata {shlex.quote(windows_to_wsl_path(testdata))}")
+        line += "".join(" " + shlex.quote(a) for a in extra)
         return "wsl.exe", ["-e", "bash", "-lc", line]
-    return sys.executable, ["-u", script, "--testdata", testdata]
+    return sys.executable, ["-u", script, "--testdata", testdata, *extra]
 
 
 def default_bin_dir():
@@ -110,24 +130,23 @@ def install_command(script):
     return sys.executable, ["-u", script, "--install"]
 
 
-# check_palace's message when there is no Palace at all (exit code 2)
-NO_PALACE = "no run_palace on PATH"
+class SolverCheckDialog(QDialog):
+    """Runs a solver check and shows its output; own top-level window, non-modal, like Simplify GDS.
 
+    When the output contains `missing_mark` and the check ends with exit code 2, there is no solver: the
+    window shows `missing_text`, and with `install` also a button that runs an installation in the same
+    window. `install()` asks the user and returns (program, arguments), or None."""
 
-class PalaceSetupDialog(QDialog):
-    """Runs the check and shows its output; own top-level window, non-modal, like Simplify GDS.
-
-    When the check finds no run_palace, the window says how to get Palace on this machine. With
-    `install` (Linux), a button runs install_palace in the same window: `install()` asks the user
-    and returns (program, arguments), or None. Without it (Windows), the window names the
-    Windows installer, which installs Palace in WSL."""
-
-    def __init__(self, title, intro, program, arguments, install=None, parent=None):
+    def __init__(self, title, intro, program, arguments, solver="Palace", missing_mark=NO_PALACE,
+                 missing_text=PALACE_MISSING_WINDOWS, install=None, parent=None):
         super().__init__(parent)
         self.setAttribute(Qt.WA_DeleteOnClose)
         self.setWindowTitle(title)
         self.resize(820, 560)
         self.exit_code = None
+        self._solver = solver
+        self._missing_mark = missing_mark
+        self._missing_text = missing_text
         self._install = install
         self._installing = False
 
@@ -197,25 +216,16 @@ class PalaceSetupDialog(QDialog):
         if exit_status == QProcess.CrashExit:
             self._set_status("Stopped.", "red")
         elif exit_code == 0:
-            self._set_status("Palace is ready.", "green")
+            self._set_status(f"{self._solver} is ready.", "green")
         elif exit_code == 1:
             self._set_status("The smoke test failed: see the output above.", "red")
-        elif exit_code == 2 and not self._installing and NO_PALACE in self.output.toPlainText():
-            self._no_palace()
+        elif exit_code == 2 and not self._installing and self._missing_mark in self.output.toPlainText():
+            self._set_status(self._missing_text, "red")
+            self.install_button.setVisible(self._install is not None)
         elif exit_code == 2 and self._installing:
-            self._set_status("Palace could not be installed: see the output above.", "red")
+            self._set_status(f"{self._solver} could not be installed: see the output above.", "red")
         else:
             self._set_status(f"The check could not run (exit code {exit_code}): see the output above.", "red")
-
-    def _no_palace(self):
-        if self._install is None:
-            self._set_status("No Palace found in WSL. The Windows installer of gds2palace installs it there "
-                             "(scripts/install_windows in the gds2palace repository).", "red")
-            return
-        self._set_status("No Palace found. Install it without sudo, from the pip package palace-solver, with the "
-                         "button below. On a machine with sudo, the Linux installer of gds2palace can install the "
-                         "Apptainer container instead (scripts/install_linux).", "red")
-        self.install_button.setVisible(True)
 
     def _start_install(self):
         command = self._install()

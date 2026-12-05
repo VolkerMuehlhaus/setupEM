@@ -4083,94 +4083,19 @@ class MainWindow(MainWindowBase):
         self.simulator_menu.addActions(simulator_group.actions())
         self.simulator_menu.setToolTipsVisible(True)
 
-        # Palace installation: gds2palace's check_palace and install_palace, see palace_setup.py
+        # solver installation: gds2palace's check_palace / check_elmer, see solver_check.py
         self.simulator_menu.addSeparator()
-        self.check_palace_action = QAction("Check Palace Installation...", self)
-        self.check_palace_action.setToolTip(
-            "Solve a small test model with run_palace and combine_snp and compare with stored results"
-            + (", in WSL" if os.name == "nt" else "") + ". Without Palace, it says how to install it.")
-        self.check_palace_action.triggered.connect(lambda: self.check_palace_installation())
-        self.simulator_menu.addAction(self.check_palace_action)
+        self.check_solver_action = QAction("Check Solver Installation...", self)
+        self.check_solver_action.setToolTip(
+            "Solve small test models with the selected solver (Palace or Elmer) and compare with stored results. "
+            "Without the solver, it says how to install it.")
+        self.check_solver_action.triggered.connect(
+            lambda: self.check_solver_installation("Elmer" if self.ElmerMode else "Palace"))
+        self.simulator_menu.addAction(self.check_solver_action)
         self._update_in_place_menu()
 
 
     # ---------- Menu actions ----------
-    def _palace_setup_module(self):
-        if __package__ in (None, ""):
-            import palace_setup
-        else:
-            from . import palace_setup
-        return palace_setup
-
-    def _palace_script(self, name):
-        """gds2palace's scripts/<name>.py, or None after telling the user that gds2palace is too old."""
-        palace_setup = self._palace_setup_module()
-        script = palace_setup.find_script(name)
-        if script is None:
-            try:
-                installed = importlib.metadata.version("gds2palace")
-            except importlib.metadata.PackageNotFoundError:
-                installed = "unknown"
-            QMessageBox.warning(self, "gds2palace too old",
-                                f"{name} comes with gds2palace {palace_setup.SCRIPTS_MIN_VERSION} and newer; the "
-                                f"installed gds2palace is {installed}.\n\nUpdate it with:\n"
-                                "pip install -U gds2palace")
-        return script
-
-    def check_palace_installation(self):
-        """Simulator > Check Palace Installation...: gds2palace's smoke test, in WSL on Windows. Without Palace,
-        the window offers the install route of this machine (palace_setup.PalaceSetupDialog)."""
-        window = getattr(self, "palace_setup_window", None)
-        if window is not None and window.process.state() != QProcess.NotRunning:
-            window.raise_()
-            window.activateWindow()
-            return None
-        script = self._palace_script("check_palace")
-        if script is None:
-            return None
-        palace_setup = self._palace_setup_module()
-        testdata = palace_setup.smoke_testdata()
-        if testdata is None:
-            QMessageBox.warning(self, "Test model missing",
-                                "The smoke test model of gds2palace (gds2palace/testdata/palace_smoke) was not found.")
-            return None
-        program, arguments = palace_setup.check_command(script, testdata, wsl=os.name == "nt")
-        where = "in WSL, " if os.name == "nt" else ""
-        intro = (f"Solves a small thru line {where}with run_palace on 1 and 2 cores, converts the result with "
-                 "combine_snp and compares it with stored values. This checks the Palace installation that "
-                 "Start Simulation uses. Run time is no criterion: seconds on a workstation, a minute or more "
-                 "on a laptop.")
-        if window is not None:
-            window.close()
-        install = None if os.name == "nt" else self._confirm_palace_install
-        window = palace_setup.PalaceSetupDialog("Check Palace Installation", intro, program, arguments, install=install)
-        window.destroyed.connect(lambda: setattr(self, "palace_setup_window", None))
-        self.palace_setup_window = window
-        window.show()
-        return window
-
-    def _confirm_palace_install(self):
-        """The install button of the check window (Linux, no Palace found): asks, then returns the command that
-        runs gds2palace's install_palace, which ends with the smoke test; None when the user declines."""
-        script = self._palace_script("install_palace")
-        if script is None:
-            return None
-        bin_dir = self._palace_setup_module().default_bin_dir()
-        answer = QMessageBox.question(
-            self, "Install Palace",
-            "This installs Palace from the pip package palace-solver (about 100 MB download) into the Python "
-            f"environment of setupEM, writes the run_palace command into {bin_dir} and runs the check again. "
-            "No sudo is needed. It takes a few minutes.\n\nContinue?",
-            QMessageBox.Yes | QMessageBox.No, QMessageBox.Yes)
-        if answer != QMessageBox.Yes:
-            return None
-        # Start Simulation looks for run_palace on this process's PATH: add the folder for this session if it is
-        # missing (install_palace prints the line for ~/.profile, for the next sessions)
-        path = os.environ.get("PATH", "")
-        if os.path.realpath(bin_dir) not in [os.path.realpath(p) for p in path.split(os.pathsep) if p]:
-            os.environ["PATH"] = bin_dir + os.pathsep + path
-        return self._palace_setup_module().install_command(script)
-
     def _update_in_place_menu(self):
         # a script edited in place keeps its own solver: the other one is greyed out
         # (switching changes more than one line of a script, a new model from its

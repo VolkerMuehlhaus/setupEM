@@ -15,7 +15,7 @@ Each dated section below lists the new features first, then changed behaviour, t
 
 ## New
 
-**Simulator > Check Palace Installation.** Solves a small test model with `run_palace` and `combine_snp` (in WSL on Windows), compares it with stored values and ends with "Palace is ready" or what failed. Without Palace on Linux, a button installs it without sudo from the pip package palace-solver; on Windows, it points to the Windows installer. Needs gds2palace 0.13.2.
+**Check the solver installation.** setupEM: **Simulator > Check Solver Installation** checks the selected solver; setupThermal: **Tools > Check Elmer Installation**. Each solves small test models and compares them with stored values, and ends with "Palace is ready" / "Elmer is ready" or what failed. Palace: a thru line with `run_palace` and `combine_snp`, in WSL on Windows; without Palace on Linux, a button installs it without sudo from the pip package palace-solver, on Windows it points to the Windows installer. Elmer: a thermal model and (setupEM) an EM model with ElmerGrid and ElmerSolver, also on 2 MPI processes; it names an Elmer build without MUMPS, which Elmer EM models need. Needs gds2palace 0.13.2.
 
 **Stackup Editor: date of the last change.** On every save, the editor adds the date as the last line of the file description ("Last changed: YYYY-MM-DD"). setupEM and setupThermal show it with the description below the stackup file name. The date is not part of the editable description text.
 

@@ -1728,6 +1728,15 @@ class MainWindow(MainWindowBase):
 
     # ---------- Menu actions ----------
 
+    def create_additional_tools_actions(self, tools_menu):
+        # Elmer's thermal smoke test (gds2palace's check_elmer --thermal-only), see solver_check.py
+        tools_menu.addSeparator()
+        self.check_elmer_action = QAction("Check Elmer Installation...", self)
+        self.check_elmer_action.setToolTip("Solve a small thermal model with ElmerGrid and ElmerSolver and compare "
+                                           "with stored results. Without Elmer, it says how to install it.")
+        self.check_elmer_action.triggered.connect(lambda: self.check_solver_installation("Elmer", thermal_only=True))
+        tools_menu.addAction(self.check_elmer_action)
+
     def show_version(self):
         setupEM_version = self.get_setupEM_version()
         gds2palace_version = self.get_gds2palace_version()

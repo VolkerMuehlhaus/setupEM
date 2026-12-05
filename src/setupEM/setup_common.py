@@ -5003,6 +5003,7 @@ class MainWindowBase(QMainWindow):
         self.simplify_gds_action = QAction("Simplify GDS...", self)
         self.simplify_gds_action.triggered.connect(lambda: self.open_simplify_gds())
         tools_menu.addAction(self.simplify_gds_action)
+        self.create_additional_tools_actions(tools_menu)
 
         # one-time, non-blocking heads-up if gds2palace is too old for some features -
         # deferred so it appears after the window itself, not stalling startup
@@ -5031,6 +5032,109 @@ class MainWindowBase(QMainWindow):
         # Hook for app-specific menus inserted between File and Help menus.
         # No-op by default; setupEM overrides this to add the Simulator menu.
         pass
+
+    def create_additional_tools_actions(self, tools_menu):
+        # Hook for app-specific entries at the end of the Tools menu. No-op by default; setupThermal adds
+        # Check Elmer Installation (setupEM has it in its Simulator menu).
+        pass
+
+    # ---------- solver check: gds2palace's check_palace / check_elmer in a window, see solver_check.py ----------
+    def _solver_check_module(self):
+        if __package__ in (None, ""):
+            import solver_check
+        else:
+            from . import solver_check
+        return solver_check
+
+    def _gds2palace_script(self, name):
+        """gds2palace's scripts/<name>.py, or None after telling the user that gds2palace is too old."""
+        solver_check = self._solver_check_module()
+        script = solver_check.find_script(name)
+        if script is None:
+            try:
+                installed = importlib.metadata.version("gds2palace")
+            except importlib.metadata.PackageNotFoundError:
+                installed = "unknown"
+            QMessageBox.warning(self, "gds2palace too old",
+                                f"{name} comes with gds2palace {solver_check.SCRIPTS_MIN_VERSION} and newer; the "
+                                f"installed gds2palace is {installed}.\n\nUpdate it with:\n"
+                                "pip install -U gds2palace")
+        return script
+
+    def check_solver_installation(self, solver, thermal_only=False):
+        """Check the installation of 'Palace' or 'Elmer' with gds2palace's smoke test, in a window. Palace runs in
+        WSL on Windows, Elmer natively. Without the solver, the window offers the install route of this machine.
+        thermal_only: Elmer's thermal model only (setupThermal)."""
+        window = getattr(self, "solver_check_window", None)
+        if window is not None and window.process.state() != QProcess.NotRunning:
+            window.raise_()
+            window.activateWindow()
+            return None
+        solver_check = self._solver_check_module()
+        palace = solver == "Palace"
+        script = self._gds2palace_script("check_palace" if palace else "check_elmer")
+        if script is None:
+            return None
+        testdata = solver_check.smoke_testdata("palace_smoke" if palace else "elmer_smoke")
+        if testdata is None:
+            QMessageBox.warning(self, "Test model missing", f"The {solver} smoke test model of gds2palace was not found.")
+            return None
+        if palace:
+            program, arguments = solver_check.check_command(script, testdata, wsl=os.name == "nt")
+            where = "in WSL, " if os.name == "nt" else ""
+            intro = (f"Solves a small thru line {where}with run_palace on 1 and 2 cores, converts the result with "
+                     "combine_snp and compares it with stored values. This checks the Palace installation that "
+                     "Start Simulation uses. Run time is no criterion: seconds on a workstation, a minute or more "
+                     "on a laptop.")
+            kwargs = dict(missing_mark=solver_check.NO_PALACE,
+                          missing_text=solver_check.PALACE_MISSING_WINDOWS if os.name == "nt"
+                          else solver_check.PALACE_MISSING_LINUX,
+                          install=None if os.name == "nt" else self._confirm_palace_install)
+        else:
+            program, arguments = solver_check.check_command(script, testdata, wsl=False,
+                                                            extra=("--thermal-only",) if thermal_only else ())
+            models = "a small thermal model" if thermal_only else "a small thermal model and a small EM model"
+            intro = (f"Solves {models} with ElmerGrid and ElmerSolver, found as gds2palace finds them (ELMER_HOME, "
+                     "else PATH), and compares with stored values"
+                     + ("" if thermal_only else "; the EM model also on 2 MPI processes, if mpiexec or mpirun is "
+                        "found. Elmer EM models need an Elmer build with the direct solver MUMPS") + ".")
+            kwargs = dict(missing_mark=solver_check.NO_ELMER, missing_text=solver_check.ELMER_MISSING)
+        if window is not None:
+            window.close()
+        window = solver_check.SolverCheckDialog(f"Check {solver} Installation", intro, program, arguments,
+                                                solver=solver, **kwargs)
+        # clear the reference only for this window: the one closed above is destroyed after the new one is stored
+        window.destroyed.connect(lambda _=None, w=window: self._forget_solver_check_window(w))
+        self.solver_check_window = window
+        window.show()
+        return window
+
+    def _forget_solver_check_window(self, window):
+        if getattr(self, "solver_check_window", None) is window:
+            self.solver_check_window = None
+
+    def _confirm_palace_install(self):
+        """The install button of the Palace check window (Linux, no Palace found): asks, then returns the command
+        that runs gds2palace's install_palace, which ends with the smoke test; None when the user declines."""
+        script = self._gds2palace_script("install_palace")
+        if script is None:
+            return None
+        solver_check = self._solver_check_module()
+        bin_dir = solver_check.default_bin_dir()
+        answer = QMessageBox.question(
+            self, "Install Palace",
+            "This installs Palace from the pip package palace-solver (about 100 MB download) into the Python "
+            f"environment of this program, writes the run_palace command into {bin_dir} and runs the check again. "
+            "No sudo is needed. It takes a few minutes.\n\nContinue?",
+            QMessageBox.Yes | QMessageBox.No, QMessageBox.Yes)
+        if answer != QMessageBox.Yes:
+            return None
+        # Start Simulation looks for run_palace on this process's PATH: add the folder for this session if it is
+        # missing (install_palace prints the line for ~/.profile, for the next sessions)
+        path = os.environ.get("PATH", "")
+        if os.path.realpath(bin_dir) not in [os.path.realpath(p) for p in path.split(os.pathsep) if p]:
+            os.environ["PATH"] = bin_dir + os.pathsep + path
+        return solver_check.install_command(script)
 
     def _warn_if_gds2palace_outdated(self):
         missing = []
