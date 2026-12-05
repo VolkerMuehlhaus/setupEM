@@ -231,7 +231,11 @@ Yes, and it comes first: setupEM's Code tab always shows the underlying Python m
 
 ### Can Palace or Elmer here scale out to a cluster, similar to HFSS HPC?
 
-Palace supports MPI-parallel runs, and the `run_palace` wrapper script setupEM calls already passes a thread or process count. Elmer supports MPI too, via `settings['ELMER_MPI_THREADS']`, requiring an MPI implementation such as OpenMPI, MPICH, or Microsoft MPI on Windows. Scaling to a full compute cluster is possible the same way it is for any Palace or Elmer installation, but setupEM itself only manages the local or WSL run, not cluster job submission.
+Palace supports MPI-parallel runs, and the `run_palace` wrapper script setupEM calls already passes a thread or process count. With the pip package palace-solver (the Linux route without sudo), `run_palace` takes the process count from `PALACE_NP`, else from the Slurm allocation, and runs on one machine only. Elmer supports MPI too, via `settings['ELMER_MPI_THREADS']`, requiring an MPI implementation such as OpenMPI, MPICH, or Microsoft MPI on Windows. Scaling to a full compute cluster is possible the same way it is for any Palace or Elmer installation, but setupEM itself only manages the local or WSL run, not cluster job submission.
+
+### How do I know that Palace or Elmer is installed correctly?
+
+Use **Simulator > Check Solver Installation...** (with gds2palace 0.13.2 or newer). It checks the solver selected in the Simulator menu: it solves a small test model the same way Start Simulation does (for Palace on Windows: in WSL) and compares the result with stored values. It ends with "... is ready" or says what failed; for Elmer it also says whether your build has MUMPS, which Elmer EM models need. In setupThermal, the entry is **Tools > Check Elmer Installation...**. If a model fails but the check passes, the problem is in the model, not in the installation.
 
 ### I'm on Windows. Does the solver actually run here, or only the model setup?
 

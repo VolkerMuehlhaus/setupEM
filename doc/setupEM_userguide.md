@@ -75,7 +75,7 @@ For the underlying workflow concepts (settings dictionary, port semantics, mesh 
 
 ## Installation
 
-**In one step:** the install scripts of gds2palace create a Python environment with setupEM and gds2palace, install the AWS Palace solver as a ready-made container image and set up the scripts that run a Palace model. There is one for [Linux](https://github.com/VolkerMuehlhaus/gds2palace_ihp_sg13g2/tree/main/scripts/install_linux) and one for [Windows with WSL](https://github.com/VolkerMuehlhaus/gds2palace_ihp_sg13g2/tree/main/scripts/install_windows), where setupEM runs on Windows and Palace in WSL. With them, you can skip the next two sections; Elmer for thermal models is still a separate installation.
+**In one step:** the install scripts of gds2palace create a Python environment with setupEM and gds2palace, install the AWS Palace solver as a ready-made container image (on Linux without sudo: as the pip package palace-solver) and set up the scripts that run a Palace model. There is one for [Linux](https://github.com/VolkerMuehlhaus/gds2palace_ihp_sg13g2/tree/main/scripts/install_linux) and one for [Windows with WSL](https://github.com/VolkerMuehlhaus/gds2palace_ihp_sg13g2/tree/main/scripts/install_windows), where setupEM runs on Windows and Palace in WSL. With them, you can skip the next two sections; Elmer for thermal models is still a separate installation.
 
 ### Installing setupEM
 
@@ -96,12 +96,13 @@ This installs both `setupEM` and `setupThermal` as commands, plus `gds2palace` a
 
 ### Installing the AWS Palace FEM solver
 
-Installing setupEM does **not** install AWS Palace itself - it only creates the input files Palace needs. Palace can be installed via Apptainer/Singularity containers or built from source with the spack package manager; see:
+Installing setupEM does **not** install AWS Palace itself - it only creates the input files Palace needs. Palace can be installed via Apptainer/Singularity containers, built from source with the spack package manager, or, on Linux without sudo, installed as a pip package; see:
 
 - [Installing Palace using Apptainer](https://github.com/VolkerMuehlhaus/gds2palace_ihp_sg13g2/blob/main/doc/building-palace-apptainer.md)
 - [Installing Palace using spack](https://github.com/VolkerMuehlhaus/gds2palace_ihp_sg13g2/blob/main/doc/building-palace-spack.md)
+- Pip package [palace-solver](https://github.com/benvial/palace-solver) (a third-party package with Palace, its libraries and its own MPI): `python -m gds2palace.scripts.install_palace --install` in setupEM's venv (gds2palace 0.13.2 or newer), or the install button of the check below. The Linux install script takes this route by itself when it has no sudo. It runs on one machine and is about 5 to 10 % slower than a Palace built for the processor; see "Installing AWS Palace" in the gds2palace user's guide for its limits.
 
-To start Palace from setupEM, a wrapper script **run_palace** is used - this is where you point to your actual Palace installation (a remote copy and remote simulation is also possible). A template is available in the gds2palace repository's `scripts` directory.
+To start Palace from setupEM, a wrapper script **run_palace** is used - this is where you point to your actual Palace installation (a remote copy and remote simulation is also possible). The install scripts and `install_palace` write it for you; otherwise, a template is available in the gds2palace repository's `scripts` directory.
 
 **Simulator > Check Solver Installation...** (with gds2palace 0.13.2 or newer) tests the solver selected in the Simulator menu. For Palace, it tests the Palace that **Start Simulation** uses: it solves a small test model with `run_palace` and `combine_snp`, in WSL on Windows, and compares the result with stored values. It ends with "Palace is ready" or says what failed. If it finds no Palace on Linux, a button installs Palace without sudo, from the pip package palace-solver, into setupEM's Python environment. On Windows, it points to the Windows installer, which installs Palace in WSL.
 
