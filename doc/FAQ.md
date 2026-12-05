@@ -6,6 +6,7 @@ The short version of the biggest mindset shift: this is not an integrated layout
 
 ## Contents
 
+[Installation](#installation)  
 [Input files](#input-files)  
 [Frequencies](#frequencies)  
 [Ports](#ports)  
@@ -14,6 +15,27 @@ The short version of the biggest mindset shift: this is not an integrated layout
 [Output and results](#output-and-results)  
 [Starting from scratch for a new technology](#starting-from-scratch-for-a-new-technology)  
 [Other topics](#other-topics)  
+
+## Installation
+
+### I installed setupEM with pip, but there is no Palace. How do I get everything?
+
+`pip install setupEM` installs setupEM and gds2palace, which create the models, but not the AWS Palace solver that runs them. The easiest way to get everything is the installation script of gds2palace: one script that installs setupEM, gds2palace, Palace and the `run_palace` and `combine_snp` scripts that setupEM uses to start Palace and read its results. It installs Palace as a container image when it has sudo, and as the pip package palace-solver without sudo.
+
+- Linux: [Installing on Linux](https://github.com/VolkerMuehlhaus/gds2palace_ihp_sg13g2/tree/main/scripts/install_linux)
+- Windows: [Installing on Windows + WSL](https://github.com/VolkerMuehlhaus/gds2palace_ihp_sg13g2/tree/main/scripts/install_windows). setupEM runs on Windows, Palace in WSL.
+
+The script makes its own Python environment, `~/venv/palace`. To install into the one where you already have setupEM instead, give its folder: `bash install_gds2palace.sh --venv-dir <folder>` on Linux, `install_gds2palace.bat --venv-dir <folder>` on Windows. On Linux, a lighter way is **Simulator > Check Solver Installation...**: when it finds no Palace, a button installs the pip package palace-solver into setupEM's environment, without sudo.
+
+The scripts don't install Elmer FEM, which setupThermal and Elmer EM models use: see "Installing Elmer FEM" in the [setupEM User's Guide](setupEM_userguide.md).
+
+### How do I know that Palace or Elmer is installed correctly?
+
+Use **Simulator > Check Solver Installation...** (with gds2palace 0.13.2 or newer). It checks the solver selected in the Simulator menu: it solves a small test model the same way Start Simulation does (for Palace on Windows: in WSL) and compares the result with stored values. It ends with "... is ready" or says what failed; for Elmer it also says whether your build has MUMPS, which Elmer EM models need. In setupThermal, the entry is **Tools > Check Elmer Installation...**. If a model fails but the check passes, the problem is in the model, not in the installation.
+
+### I'm on Windows. Does the solver actually run here, or only the model setup?
+
+For Palace, setupEM's Start Simulation runs the model inside WSL automatically on Windows, streaming Palace's console output live into the Log panel, provided your simulation directory is on a local drive, since WSL cannot reach a network drive. Palace itself has no native Windows build; WSL is what makes this work locally instead of needing a separate Linux machine.
 
 ## Input files
 
@@ -223,7 +245,7 @@ No. This is a layout-in, S-parameters-out EM flow only. There is no schematic ca
 
 ### What does this cost, compared to a commercial FEM or MoM license?
 
-setupEM, gds2palace, AWS Palace, and Elmer FEM are all open source and free to use. There is no license server, node-locking, or per-seat cost. You do still need to build or install the actual Palace or Elmer solver binaries yourself, as described in the installation chapters of the User's Guide.
+setupEM, gds2palace, AWS Palace, and Elmer FEM are all open source and free to use. There is no license server, node-locking, or per-seat cost. The solvers are separate programs: the installation scripts install Palace for you (see [Installation](#installation)), Elmer is installed separately.
 
 ### Is there a scripting API beyond the setupEM GUI?
 
@@ -231,12 +253,4 @@ Yes, and it comes first: setupEM's Code tab always shows the underlying Python m
 
 ### Can Palace or Elmer here scale out to a cluster, similar to HFSS HPC?
 
-Palace supports MPI-parallel runs, and the `run_palace` wrapper script setupEM calls already passes a thread or process count. With the pip package palace-solver (the Linux route without sudo), `run_palace` takes the process count from `PALACE_NP`, else from the Slurm allocation, and runs on one machine only. Elmer supports MPI too, via `settings['ELMER_MPI_THREADS']`, requiring an MPI implementation such as OpenMPI, MPICH, or Microsoft MPI on Windows. Scaling to a full compute cluster is possible the same way it is for any Palace or Elmer installation, but setupEM itself only manages the local or WSL run, not cluster job submission.
-
-### How do I know that Palace or Elmer is installed correctly?
-
-Use **Simulator > Check Solver Installation...** (with gds2palace 0.13.2 or newer). It checks the solver selected in the Simulator menu: it solves a small test model the same way Start Simulation does (for Palace on Windows: in WSL) and compares the result with stored values. It ends with "... is ready" or says what failed; for Elmer it also says whether your build has MUMPS, which Elmer EM models need. In setupThermal, the entry is **Tools > Check Elmer Installation...**. If a model fails but the check passes, the problem is in the model, not in the installation.
-
-### I'm on Windows. Does the solver actually run here, or only the model setup?
-
-For Palace, setupEM's Start Simulation runs the model inside WSL automatically on Windows, streaming Palace's console output live into the Log panel, provided your simulation directory is on a local drive, since WSL cannot reach a network drive. Palace itself has no native Windows build; WSL is what makes this work locally instead of needing a separate Linux machine.
+Palace supports MPI-parallel runs, and the `run_palace` wrapper script setupEM calls already passes a thread or process count. The `run_palace` that the installation scripts write takes the process count from the environment variable `PALACE_NP`, else from the Slurm allocation; with the pip package palace-solver (the Linux route without sudo), Palace runs on one machine only. Elmer supports MPI too, via `settings['ELMER_MPI_THREADS']`, requiring an MPI implementation such as OpenMPI, MPICH, or Microsoft MPI on Windows. Scaling to a full compute cluster is possible the same way it is for any Palace or Elmer installation, but setupEM itself only manages the local or WSL run, not cluster job submission.
