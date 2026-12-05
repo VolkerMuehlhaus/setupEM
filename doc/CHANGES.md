@@ -21,6 +21,10 @@ Each dated section below lists the new features first, then changed behaviour, t
 
 **Bundled IHP stackups:** the SG13G2 stackups have a new thermal-only layer, `EMITTER_CONTACT` (GDS 322), for the direct connection of an npn13G2's emitter to Metal1 (drawn by the KLayout plug-in's thermal export). EM models are unchanged. All bundled IHP stackups show the date of their last change.
 
+## Changed
+
+**RAM estimate for AMR updated to Palace 0.19 and 0.20.** The estimate next to **AMR maximum DOF** came from older Palace runs and was about twice the peak RAM that Palace 0.20 needs. It now comes from 207 runs with Palace 0.19 and 0.20 and has its own numbers for order 1, 2 and 3: typical for Palace 0.20, up to the value for Palace 0.19, which needs about 1.6 times as much (the version of the pip package palace-solver). At the default 2 million DOF and order 2: about 18 GB, up to 32 GB (before: 38 GB, up to 50 GB). The memory stop warning uses the upper value.
+
 ## Fixes
 
 **Memory display and memory limit with every Palace build.** The memory on the status line and the "Stop Palace if memory exceeds" limit only found Palace's own x86 build (`palace-x86_64`). With the pip package palace-solver (`palace-real`) or Palace on ARM, the memory showed n/a and the limit never stopped Palace. Under WSL, the limit's fallback that stops `run_palace` when no Palace process is found never ran. The `combine_snp` in `scripts` uses the installed gds2palace for models older than gds2palace 0.10.0.

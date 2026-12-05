@@ -130,25 +130,24 @@ def simulation_ports_to_struct (simulation_ports):
 
 
 
-# Palace peak memory (summed over all MPI ranks) vs. degrees of freedom, least-squares
-# fit over 92 existing order-2 Palace runs (8 and 16 MPI ranks) in the gds2palace repo's
-# palace.json results: typical = offset + slope * MDOF; worst case uses the largest
-# per-MDOF ratio seen among those runs. Order 1 needs more memory per DOF, order 3 less
-# (too few runs of either to fit separately).
-_RAM_FIT_OFFSET_GB = 0.5
-_RAM_FIT_GB_PER_MDOF = 11.7
-_RAM_WORST_GB_PER_MDOF = 15.4
-
-# The fit above predates settings['complex_coarse_solve'] (all those runs factorized only
-# the real part of the system). Factorizing the complex system instead raises peak RAM by a
-# model-dependent factor. Measured with the same model on vs. off (hpz2, 16 ranks, gds2palace
-# test_data/maxits_repro and test_data/complex_coarse_solve):
-#   order 1: D-band GCPW 15.1 -> 28.9 GB (x1.9), GF180 inductor 6.3 -> 9.5 GB (x1.51)
-#   order 2: L6n2 inductor x1.0, D-band GCPW x1.2 (vs. the fit), balun_mim 3/2/1 um and MIM
-#            x1.31-1.35, Butler matrix 9.5 -> 15.6 GB (x1.64)
-# Each factor is the largest seen for that order, so the estimate doesn't come out too low.
-# Order 3 (not measured) reuses the order-2 factor.
-_RAM_COMPLEX_COARSE_FACTOR = {1: 1.9, 2: 1.6, 3: 1.6}
+# Palace peak memory, summed over all MPI ranks, against degrees of freedom: (offset in GB, GB per million DOF) per
+# FEM order. Least-squares fits of 207 runs on hpz2 on 2026-12-05, all with 16 MPI ranks and the complex coarse
+# solve (gds2palace's default): the mesh convergence studies, the L6n2 models, the conductor model study and four
+# AMR models, up to 4.5 million DOF at order 2 and 11 million at order 3.
+# - typical: Palace 0.20, the version of the installers' container (114 runs at order 2, within 0.86-1.19 of the fit);
+# - upper bound: Palace 0.19, the version of the pip package palace-solver (the no-sudo route). For the same model
+#   and mesh, 0.19 needs about 1.6 times the memory of 0.20 (0.20/0.19 = 0.63 in 56 pairs at order 2, 0.48 at order 1).
+#   Its slope is the largest measured ratio, so no 0.19 or 0.20 run lies above it.
+# Order 1 and 3 come from few runs (6 and 4 per version, one model family each; order 1 only up to 0.35 million DOF).
+# Without the complex coarse solve the same numbers are used: earlier A/B runs never needed more memory with it off
+# (order 2: 1.0-1.6 times less). The earlier fit (11.7 GB per million DOF times 1.6 for the complex coarse solve,
+# from Palace 0.18 runs) was about twice the measured peak of Palace 0.20.
+_RAM_TYPICAL = {1: (1.2, 16.3), 2: (0.7, 8.9), 3: (1.2, 4.7)}
+_RAM_UPPER = {1: (1.8, 43.3), 2: (1.6, 15.0), 3: (2.0, 6.9)}
+_RAM_NOTE_TOOLTIP = ("Estimated peak RAM of Palace at this number of degrees of freedom, summed over all MPI ranks.\n"
+                     "Typical: Palace 0.20, the version of the installers' container. Up to: Palace 0.19, the\n"
+                     "version of the pip package palace-solver, which needs about 1.6 times as much.\n"
+                     "Measured with 16 MPI ranks; fewer ranks usually need somewhat less.")
 
 # readable on both the light and the dark Windows palette; the note also starts with a
 # warning sign so the over-limit state isn't signalled by color alone. The normal style
@@ -177,47 +176,41 @@ def palace_pkill_commands(wsl):
             prefix + ["pkill", "-f", "run_palace"])
 
 
-def amr_ram_estimate_gb(max_dof_text, factor=1.0):
-    """(typical, worst case) estimated Palace peak RAM in GB for an AMR maximum DOF
-    value, or None if max_dof_text isn't an integer. factor scales both, e.g. for the
-    complex coarse solve (see _RAM_COMPLEX_COARSE_FACTOR)."""
+def amr_ram_estimate_gb(max_dof_text, order=2):
+    """(typical, upper bound) estimated Palace peak RAM in GB for an AMR maximum DOF value at FEM order 1, 2 or 3,
+    or None if max_dof_text isn't an integer. See _RAM_TYPICAL and _RAM_UPPER."""
     try:
         mdof = int(max_dof_text) / 1e6
     except ValueError:
         return None
-    return (factor * (_RAM_FIT_OFFSET_GB + _RAM_FIT_GB_PER_MDOF * mdof),
-            factor * (_RAM_FIT_OFFSET_GB + _RAM_WORST_GB_PER_MDOF * mdof))
+    (a, b), (c, d) = _RAM_TYPICAL.get(order, _RAM_TYPICAL[2]), _RAM_UPPER.get(order, _RAM_UPPER[2])
+    return a + b * mdof, c + d * mdof
 
 
-def amr_ram_note_text(max_dof_text, factor=1.0):
+def amr_ram_note_text(max_dof_text, order=2):
     """Short one-line RAM estimate for an AMR maximum DOF value ("" if not an integer)."""
-    estimate = amr_ram_estimate_gb(max_dof_text, factor)
+    estimate = amr_ram_estimate_gb(max_dof_text, order)
     if estimate is None:
         return ""
     typical, worst = estimate
     return f"~{typical:.0f} GB RAM (up to {worst:.0f} GB)"
 
 
-def update_amr_ram_estimate(max_dof_text, ram_limit_text, note_label, order=2, complex_coarse_solve=False):
+def update_amr_ram_estimate(max_dof_text, ram_limit_text, note_label, order=2):
     """Show the estimated Palace peak RAM for an AMR maximum DOF value in note_label,
-    as a warning if the worst case exceeds the "Stop Palace if memory exceeds" limit."""
-    factor = _RAM_COMPLEX_COARSE_FACTOR.get(order, 1.6) if complex_coarse_solve else 1.0
-    estimate = amr_ram_estimate_gb(max_dof_text, factor)
+    as a warning if the upper bound exceeds the "Stop Palace if memory exceeds" limit."""
+    estimate = amr_ram_estimate_gb(max_dof_text, order)
     try:
         limit = float(ram_limit_text)
     except ValueError:
         limit = None
     over_limit = estimate is not None and limit is not None and estimate[1] > limit
 
-    note = amr_ram_note_text(max_dof_text, factor)
-    order_hint = {1: "more", 3: "less"}.get(order)
-    if note and complex_coarse_solve:
-        note += " incl. complex coarse solve"
-    if note and order_hint:
-        note += f" for N=2, N={order} needs {order_hint}"
+    note = amr_ram_note_text(max_dof_text, order)
     if over_limit:
         note = f"⚠ {note} - above {limit:g} GB memory stop limit"
     note_label.setText(note)
+    note_label.setToolTip(_RAM_NOTE_TOOLTIP if note else "")
     note_label.setStyleSheet(_RAM_NOTE_STYLE_OVER_LIMIT if over_limit else _RAM_NOTE_STYLE_NORMAL)
 
 
@@ -1940,9 +1933,6 @@ class MeshTab(QWidget):
         # solver_maxits/solver_tol have no widgets here - they come from
         # Preferences > Palace, see save_values()
 
-        # the RAM estimate next to "AMR maximum DOF" depends on this choice
-        self.complex_coarse_box.currentIndexChanged.connect(self.update_amr_ram_note)
-        self.update_amr_ram_note()
 
         def on_show_advanced_changed(value):
             show = (value == "Yes")
@@ -2183,19 +2173,13 @@ class MeshTab(QWidget):
 
     def update_amr_ram_note(self, *_):
         # the memory stop limit is a preference, so re-read it on every update
-        # (MainWindow also calls this after the Preferences dialog closes)
-        # complex_coarse_box doesn't exist yet on the first call during __init__
-        # (built after the "AMR maximum DOF" row), and only counts
-        # when the installed gds2palace actually applies the setting
-        complex_coarse_box = getattr(self, "complex_coarse_box", None)
-        complex_coarse = (bool(PALACE_LINEAR_SOLVER_SETTINGS) and complex_coarse_box is not None
-                          and complex_coarse_box.currentIndex() == 0)
+        # (MainWindow also calls this after the Preferences dialog closes). The estimate is measured with the
+        # complex coarse solve; without it, Palace never needed more, so the setting doesn't change the estimate.
         update_amr_ram_estimate(
             self.amr_maxdof_edit.text(),
             get_preference(self.MainWindow.APP_NAME, "palace_max_ram_gb", "100"),
             self.amr_ram_note,
-            order=self.mesh_order_box.currentIndex() + 1,
-            complex_coarse_solve=complex_coarse)
+            order=self.mesh_order_box.currentIndex() + 1)
 
     def on_meshorder_changed(self, value):
     # callback when mesh order changed, so that we can show/hide edit fields
@@ -3735,6 +3719,7 @@ class PreferencesDialog(QDialog):
         self.amr_maxdof_edit.textChanged.connect(
             lambda text: self.amr_ram_note.setText(amr_ram_note_text(text)))
         self.amr_ram_note.setText(amr_ram_note_text(self.amr_maxdof_edit.text()))
+        self.amr_ram_note.setToolTip(_RAM_NOTE_TOOLTIP + "\nFor order 2; the Mesh tab shows it for the model's order.")
         self.palace_max_ram_edit = add_row(
             palace_form, "Stop Palace if memory exceeds (GB)", "palace_max_ram_gb", "100",
             tooltip=("Terminates the solver once its reported memory usage exceeds this,\n"
