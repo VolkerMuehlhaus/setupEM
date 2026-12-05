@@ -11,6 +11,12 @@ The main new features of the last months, with the version that brought them:
 
 Each dated section below lists the new features first, then changed behaviour, then fixes.
 
+# What's New - after December 5, 2026 (unreleased)
+
+## Fixes
+
+**Crash on exit after File > Preferences.** With PySide6 6.12, setupEM could end with a segmentation fault or "corrupted double-linked list" when it was closed after the Preferences dialog had been opened, also when the dialog was only cancelled. The dialog stayed a child of the main window until the program ended. It is now deleted when it closes.
+
 # What's New - December 1 to 5, 2026 (setupEM 0.21.1)
 
 Needs gds2palace 0.13.2 or newer.

@@ -4342,6 +4342,11 @@ class MainWindow(MainWindowBase):
     def open_preferences_dialog(self):
         dialog = PreferencesDialog(self)
         dialog.exec()
+        # Delete the dialog now, in the event loop, instead of leaving it as a child of the main window until
+        # the interpreter shuts down: with PySide6 6.12 a Preferences dialog that was shown and lives until then
+        # corrupts the heap while the main window's widgets are destroyed (segfault or abort on exit, after
+        # merely opening and cancelling the dialog).
+        dialog.deleteLater()
         self.mesh_tab.update_amr_ram_note()  # the memory stop limit may have changed
 
 

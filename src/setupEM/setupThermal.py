@@ -1855,6 +1855,7 @@ class MainWindow(MainWindowBase):
     def open_preferences_dialog(self):
         dialog = PreferencesDialog(self)
         dialog.exec()
+        dialog.deleteLater()  # same as setupEM.MainWindow.open_preferences_dialog (PySide6 6.12 exit crash there)
 
 
     # ---------- Stackup preview hooks (thermal conductivity) ----------
