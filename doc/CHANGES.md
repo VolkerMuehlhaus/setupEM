@@ -15,6 +15,8 @@ Each dated section below lists the new features first, then changed behaviour, t
 
 ## New
 
+**Simulator > Check Palace Installation.** Solves a small test model with `run_palace` and `combine_snp` (in WSL on Windows), compares it with stored values and ends with "Palace is ready" or what failed. Without Palace on Linux, a button installs it without sudo from the pip package palace-solver; on Windows, it points to the Windows installer. Needs gds2palace 0.13.2.
+
 **Stackup Editor: date of the last change.** On every save, the editor adds the date as the last line of the file description ("Last changed: YYYY-MM-DD"). setupEM and setupThermal show it with the description below the stackup file name. The date is not part of the editable description text.
 
 **Bundled IHP stackups:** the SG13G2 stackups have a new thermal-only layer, `EMITTER_CONTACT` (GDS 322), for the direct connection of an npn13G2's emitter to Metal1 (drawn by the KLayout plug-in's thermal export). EM models are unchanged. All bundled IHP stackups show the date of their last change.

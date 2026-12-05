@@ -103,6 +103,8 @@ Installing setupEM does **not** install AWS Palace itself - it only creates the 
 
 To start Palace from setupEM, a wrapper script **run_palace** is used - this is where you point to your actual Palace installation (a remote copy and remote simulation is also possible). A template is available in the gds2palace repository's `scripts` directory.
 
+**Simulator > Check Palace Installation...** (with gds2palace 0.13.2 or newer) tests the Palace that **Start Simulation** uses: it solves a small test model with `run_palace` and `combine_snp`, in WSL on Windows, and compares the result with stored values. It ends with "Palace is ready" or says what failed. If it finds no Palace on Linux, a button installs Palace without sudo, from the pip package palace-solver, into setupEM's Python environment. On Windows, it points to the Windows installer, which installs Palace in WSL.
+
 ### Installing Elmer FEM
 
 Elmer FEM (used by setupThermal, and optionally by setupEM in Elmer EM mode) is not distributed with setupEM and must be installed separately - see <https://www.elmerfem.org/>. gds2palace needs to find two Elmer command-line tools:
