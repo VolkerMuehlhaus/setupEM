@@ -270,6 +270,19 @@ For reflection parameters (S11, S22, ...), the Display panel can switch to a **S
 
 <img src="./png/resultviewer3.png" alt="result viewer smith chart" width="750">
 
+### Feed lines at port walls
+
+For a model with port walls, the calibration also finds the properties of the feed line at each wall. Select **Feed lines** in the Display panel to plot them over frequency: line impedance Z0, effective permittivity and loss in dB/mm. Use this to check that a feed has the impedance you intended.
+
+<img src="./png/resultviewer_feedlines.png" alt="result viewer feed lines" width="750">
+
+- There is one curve per port wall. Port walls with the same line share one curve, for example "xmin, port 1 + xmax, port 2". A pair of coupled lines gives a common and a differential curve. With more than two coupled lines there is no line impedance, only effective permittivity and loss.
+- The curves describe the straight line at the wall, the one the calibration lines are copies of. They say nothing about the device behind it.
+- The marker works as in the other views. The S-Parameters grid is not used in this view.
+- **Feed lines** is only available when a checked result has a calibration report: the file `<model>_deembedding.json` that `combine_snp` writes next to the `_deembedded` result.
+
+If the calibration itself reports a problem, the viewer shows "Calibration doubtful" in red in the Display panel, in every view. Don't trust that `_deembedded` result before the cause is found. Implausible feed line values are a hint in the same direction.
+
 The matplotlib toolbar above the plot (pan/zoom/save as PNG) works as usual. A file with only a single simulated frequency point is marked with a dot instead of a line, since there's nothing to draw a line between.
 
 Result Viewer can also run standalone, without the full setupEM GUI: `python result_viewer.py [target_dir]`, or via the `resultViewer` console script installed with the package.
