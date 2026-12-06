@@ -13,6 +13,10 @@ Each dated section below lists the new features first, then changed behaviour, t
 
 # What's New - after December 5, 2026 (unreleased)
 
+## New
+
+**Result Viewer: feed lines at port walls.** For results of models with port walls, the new display mode **Feed lines** plots the line impedance, effective permittivity and loss of the feed line at each port wall over frequency, as the port calibration found them. If the calibration reports a problem, the viewer now shows "Calibration doubtful" in red, in every view. See "[Feed lines at port walls](setupEM_userguide.md#feed-lines-at-port-walls)" in the User's Guide.
+
 ## Fixes
 
 **Crash on exit after File > Preferences.** With PySide6 6.12, setupEM could end with a segmentation fault or "corrupted double-linked list" when it was closed after the Preferences dialog had been opened, also when the dialog was only cancelled. The dialog stayed a child of the main window until the program ended. It is now deleted when it closes.
