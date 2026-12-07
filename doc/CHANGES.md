@@ -12,6 +12,12 @@ The main new features of the last months, with the version that brought them:
 
 Each dated section below lists the new features first, then changed behaviour, then fixes.
 
+# What's New - after setupEM 0.22.0 (not released yet)
+
+## Changed
+
+**Simplify GDS stores the fill factor of merged vias.** setupEM now needs gds_prepare_for_EM 1.10.0 or newer. Simplify GDS writes each merged via polygon's fill factor into the GDSII file, and gds2palace 0.13.3 and newer uses it for `fill_factor_correction`, so merged vias no longer overstate the via conductance. Along 45° metal edges, merged vias now follow the edge instead of ending in a staircase.
+
 # What's New - December 7, 2026 (setupEM 0.22.0)
 
 ## New
