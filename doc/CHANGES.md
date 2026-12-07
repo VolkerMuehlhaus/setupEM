@@ -2,6 +2,7 @@
 
 The main new features of the last months, with the version that brought them:
 
+- **Result Viewer: feed lines at port walls**: line impedance, effective permittivity and loss from the port calibration (0.22.0)
 - **Stackup Editor: overlapping materials (Priority), thermal conductivity lateral and vertical, limits for stackup variables, datatype per layer** (0.21.0)
 - **setupThermal: heat flux, temperature gradient and heat flow per boundary** (0.20.0)
 - **Port walls**: calibrated ports at the layout edge (0.18.0)
@@ -11,7 +12,11 @@ The main new features of the last months, with the version that brought them:
 
 Each dated section below lists the new features first, then changed behaviour, then fixes.
 
-# What's New - after December 5, 2026 (unreleased)
+# What's New - December 7, 2026 (setupEM 0.22.0)
+
+## New
+
+**Result Viewer: feed lines at port walls.** For results of models with port walls, the new display mode **Feed lines** plots the line impedance, effective permittivity and loss of the feed line at each port wall over frequency, as the port calibration found them. If the calibration reports a problem, the viewer now shows "Calibration doubtful" in red, in every view. See "[Feed lines at port walls](setupEM_userguide.md#feed-lines-at-port-walls)" in the User's Guide.
 
 ## Fixes
 

@@ -41,6 +41,7 @@ below and pyproject.toml).
 
 import argparse
 import cmath
+import json
 import math
 import os
 import re
@@ -101,6 +102,14 @@ GRID_LW = 0.8
 # skrf-specific methods, only .s/.frequency.f/.nports).
 ZOOM_GRID_VALUES = [0.2, 0.5, 1.0, 1.5, 2.0, 3.0]
 FULL_GRID_VALUES = [0.2, 0.5, 1.0, 2.0, 5.0]
+
+# the subplots of the feed line view: kind -> (key in a read_feed_lines() curve, axis label, marker label format,
+# marker table header)
+FEED_KINDS = {
+    "feed_z0": ("z0", "Line impedance Z0 (ohm)", "{:.2f} Ω", "Z0 (Ω)"),
+    "feed_eps": ("eps_eff", "Effective permittivity", "{:.3f}", "eps_eff"),
+    "feed_loss": ("loss", "Loss (dB/mm)", "{:.3f} dB/mm", "Loss (dB/mm)"),
+}
 
 TOUCHSTONE_RE = re.compile(r'\.s(\d+)p$', re.IGNORECASE)
 
@@ -380,6 +389,102 @@ def has_calibrated_ports(saved_values):
         or bool(saved_values.get("port_wall_extension"))
 
 
+def deembedding_info_of(path):
+    """The calibration report that belongs to a result file (<model>_deembedded.sNp -> <model>_deembedding.json,
+    <model>_dc_deembedded.sNp -> <model>_dc_deembedding.json; a raw result: that of its de-embedded file), or None
+    if there is none. combine_snp writes it for models with port walls."""
+    if not path:
+        return None
+    if "_deembedded" not in os.path.basename(path):
+        path = deembedded_of(path)
+        if path is None:
+            return None
+    stem = os.path.splitext(path)[0]
+    if not stem.endswith("_deembedded"):
+        return None
+    candidate = stem[:-len("_deembedded")] + "_deembedding.json"
+    return candidate if os.path.isfile(candidate) else None
+
+
+def read_feed_lines(json_path):
+    """What the port wall calibration found, from a _deembedding.json: (curves, doubtful).
+    curves: one dictionary per port wall and line mode, with 'label', 'f_ghz', 'z0' (ohm, None when the calibration
+    gives none: more than two coupled lines), 'eps_eff' and 'loss' (dB/mm). Port walls with the same line (same
+    calibration standards) are merged into one curve. doubtful: the calibration's own warnings, with the port wall
+    in front. A file that can't be read, or one without line data, gives ([], [])."""
+    try:
+        with open(json_path, encoding="utf-8") as f:
+            walls = json.load(f).get("port_walls") or []
+    except (OSError, ValueError, AttributeError):
+        return [], []
+    curves, doubtful = [], []
+    for wall in walls:
+        try:
+            side = str(wall.get("side", "?"))
+            ports = [str(p) for p in wall.get("ports") or []]
+            where = side + (f", port{'s' if len(ports) > 1 else ''} {'+'.join(ports)}" if ports else "")
+            doubtful += [f"{side}: {text}" for text in wall.get("calibration_doubtful") or []]
+            f_ghz = np.asarray(wall.get("frequencies_GHz") or [], dtype=float)
+            for line in wall.get("line") or []:
+                n_eff = np.asarray(line["n_eff"], dtype=float)
+                loss = np.asarray(line["loss_dB_per_mm"], dtype=float)
+                z0 = None if line.get("Z0_ohm") is None else np.asarray(line["Z0_ohm"], dtype=float)
+                if f_ghz.size == 0 or any(a is not None and a.shape != f_ghz.shape for a in (n_eff, loss, z0)):
+                    continue
+                mode = str(line.get("mode", "single"))
+                curve = {"where": [where], "mode": mode, "f_ghz": f_ghz, "z0": z0, "eps_eff": n_eff ** 2, "loss": loss}
+                for other in curves:
+                    if other["mode"] == mode and _same_feed_line(other, curve):
+                        other["where"].append(where)
+                        break
+                else:
+                    curves.append(curve)
+        except (KeyError, TypeError, ValueError, AttributeError):
+            continue
+    for curve in curves:
+        curve["label"] = " + ".join(curve.pop("where")) + ("" if curve["mode"] == "single" else f", {curve['mode']}")
+    return curves, doubtful
+
+
+def _same_feed_line(a, b):
+    for key in ("f_ghz", "z0", "eps_eff", "loss"):
+        if (a[key] is None) != (b[key] is None):
+            return False
+        if a[key] is not None and (a[key].shape != b[key].shape or not np.array_equal(a[key], b[key])):
+            return False
+    return True
+
+
+def feed_value_at(curve, kind, f_ghz):
+    """A feed line curve's value in a subplot of the given kind at f_ghz (interpolated), or None outside its
+    frequency range or when the curve has no such value."""
+    values = curve[FEED_KINDS[kind][0]]
+    freq = curve["f_ghz"]
+    if values is None or f_ghz < freq[0] or f_ghz > freq[-1]:
+        return None
+    return float(np.interp(f_ghz, freq, values))
+
+
+def draw_feed_lines(axes, feed):
+    """Line impedance, effective permittivity and loss of the feed lines over frequency, into the three axes given.
+    feed: [(curve, color, linestyle, label), ...] with the curves of read_feed_lines(). No per-axis legend, as in
+    draw_rectangular()."""
+    for ax, kind in zip(axes, FEED_KINDS):
+        key, ylabel, _, _ = FEED_KINDS[kind]
+        for curve, color, linestyle, label in feed:
+            if curve[key] is None:
+                continue
+            if len(curve["f_ghz"]) == 1:
+                ax.plot(curve["f_ghz"], curve[key], color=color, linestyle=linestyle, label=label,
+                        marker='o', markersize=SINGLE_POINT_MARKERSIZE)
+            else:
+                ax.plot(curve["f_ghz"], curve[key], color=color, linestyle=linestyle, label=label)
+        ax.set_xlabel("Frequency (GHz)")
+        ax.set_ylabel(ylabel)
+        ax.set_xmargin(0)
+        ax.grid()
+
+
 def pick_final_result_file(paths):
     """Given a list of touchstone file paths, prefer the final result (any
     path with no "iterationN" component) over AMR per-iteration snapshots;
@@ -429,15 +534,17 @@ class ResultViewerWindow(QDialog):
         self._checked_params = {(1, 1)}  # set of (m, n) S-parameters to plot
         self._network_cache = {}         # path -> (mtime, network-like object | None)
         self._last_n = None              # common port count as of last parameter-grid rebuild
-        self.smith_mode = "phase"        # "phase" | "smith" | "zoom"
+        self.smith_mode = "phase"        # "phase" | "smith" | "zoom" | "feed"
+        self._feed_cache = {}            # _deembedding.json path -> (mtime, (curves, doubtful))
         self._updating_checks = False    # re-entrancy guard for group<->leaf checkbox propagation
 
         # Frequency marker - kept as state, not as plot artists, because redraw_plot()
         # clears the whole figure (on every control change and every live-preview poll)
         # and must be able to put the marker back. See _draw_marker().
         self._marker_f_ghz = None        # None = marker off
-        self._marker_axes = []           # (ax, kind "db"|"phase"|"smith", m, n), set by redraw_plot()
+        self._marker_axes = []           # (ax, kind "db"|"phase"|"smith"|a FEED_KINDS key, m, n), set by redraw_plot()
         self._marker_plotted = []        # plotted tuples of the last redraw_plot()
+        self._marker_feed = []           # feed line tuples of the last redraw_plot(), in the feed line view only
         self._marker_artists = []        # current marker line/dots/labels, removed on each move
 
         # Live preview of Palace's raw port-S.csv, one per completed AMR iteration,
@@ -503,6 +610,7 @@ class ResultViewerWindow(QDialog):
         controls_layout.addWidget(files_group, 2)
 
         param_group = QGroupBox("S-Parameters")
+        self.param_group = param_group
         self.param_grid_layout = QGridLayout()
         param_group.setLayout(self.param_grid_layout)
         controls_layout.addWidget(param_group, 1)
@@ -512,9 +620,14 @@ class ResultViewerWindow(QDialog):
         self.phase_radio = QRadioButton("dB + Phase")
         self.smith_radio = QRadioButton("Smith chart")
         self.zoom_radio = QRadioButton("Smith chart (zoomed)")
+        self.feed_radio = QRadioButton("Feed lines")
+        self.feed_radio.setToolTip(
+            "Line impedance, effective permittivity and loss of the feed line at each port wall, "
+            "from the port calibration. Only for results of models with port walls.")
+        self.feed_radio.setEnabled(False)  # until a checked result has a calibration report, see redraw_plot()
         self.phase_radio.setChecked(True)
         self.display_button_group = QButtonGroup(self)
-        for rb in (self.phase_radio, self.smith_radio, self.zoom_radio):
+        for rb in (self.phase_radio, self.smith_radio, self.zoom_radio, self.feed_radio):
             self.display_button_group.addButton(rb)
             display_layout.addWidget(rb)
             rb.toggled.connect(self._on_mode_changed)
@@ -973,7 +1086,18 @@ class ResultViewerWindow(QDialog):
                 networks.append((network, label))
                 if path in self._live_paths:
                     live_labels.append(os.path.basename(os.path.dirname(path)))
-        self.warning_label.setText("Failed to load: " + ", ".join(warnings) if warnings else "")
+        notes = ["Failed to load: " + ", ".join(warnings)] if warnings else []
+        # the calibration's own warnings, whatever is displayed: such a result is not to be trusted
+        seen = set()
+        for path in checked_in_order:
+            info = deembedding_info_of(path) if "_deembedded" in os.path.basename(path) else None
+            if info is None or info in seen:
+                continue
+            seen.add(info)
+            doubtful = self._feed_lines_cached(info)[1]
+            if doubtful:
+                notes.append(f"Calibration doubtful ({self._legend_label_for_path(path)}): " + "; ".join(doubtful))
+        self.warning_label.setText("   ".join(notes))
         if live_labels:
             if self._is_palace_run_active():
                 self.live_banner_label.setText(
@@ -991,6 +1115,35 @@ class ResultViewerWindow(QDialog):
             (network, COLORS[i % len(COLORS)], LINESTYLES[i % len(LINESTYLES)], label)
             for i, (network, label) in enumerate(networks)
         ]
+
+    def _feed_lines_cached(self, json_path):
+        """read_feed_lines() of a calibration report, read again only when the file changed."""
+        try:
+            mtime = os.path.getmtime(json_path)
+        except OSError:
+            return [], []
+        cached = self._feed_cache.get(json_path)
+        if cached is None or cached[0] != mtime:
+            cached = (mtime, read_feed_lines(json_path))
+            self._feed_cache[json_path] = cached
+        return cached[1]
+
+    def _get_feed_lines(self):
+        """[(curve, color, linestyle, label), ...] for the feed line view: the lines at the port walls of the
+        checked results, from their calibration reports. A raw result and its de-embedded one share a report and
+        give one set of curves. Colors and line styles by curve, in the order of the file list."""
+        curves, seen = [], set()
+        for path in self._master_files:
+            if path not in self._checked_paths or path in self._live_paths:
+                continue
+            info = deembedding_info_of(path)
+            if info is None or info in seen:
+                continue
+            seen.add(info)
+            file_label = self._legend_label_for_path(path)
+            curves += [(curve, f"{file_label}: {curve['label']}") for curve in self._feed_lines_cached(info)[0]]
+        return [(curve, COLORS[i % len(COLORS)], LINESTYLES[i % len(LINESTYLES)], label)
+                for i, (curve, label) in enumerate(curves)]
 
     def _current_common_nports(self):
         plotted = self._get_checked_plotted()
@@ -1042,8 +1195,12 @@ class ResultViewerWindow(QDialog):
             self.smith_mode = "smith"
         elif self.zoom_radio.isChecked():
             self.smith_mode = "zoom"
+        elif self.feed_radio.isChecked():
+            self.smith_mode = "feed"
         else:
             self.smith_mode = "phase"
+        # the feed line view shows the port walls' lines, not S-parameters
+        self.param_group.setEnabled(self.smith_mode != "feed")
         self.redraw_plot()
 
     # ---------- Redraw ----------
@@ -1064,6 +1221,26 @@ class ResultViewerWindow(QDialog):
         self._marker_artists = []
         self._marker_axes = []
         self._marker_plotted = plotted
+        self._marker_feed = []
+
+        feed = self._get_feed_lines()
+        self.feed_radio.setEnabled(bool(feed))
+        if self.smith_mode == "feed":
+            if not feed:
+                self.phase_radio.setChecked(True)  # nothing to show any more: back to dB + Phase, which redraws
+                return
+            self._marker_feed = feed
+            axes = self.figure.subplots(1, len(FEED_KINDS), squeeze=False)[0]
+            draw_feed_lines(axes, feed)
+            for ax, kind in zip(axes, FEED_KINDS):
+                self._marker_axes.append((ax, kind, 0, 0))
+                ax.get_xlim()  # freeze the limits, as below
+                ax.get_ylim()
+                ax.set_autoscale_on(False)
+            self.figure.suptitle("Feed lines at the port walls (from the port calibration)")
+            self._draw_shared_legend(feed)
+            self._draw_marker()
+            return
 
         if not plotted or not params:
             ax = self.figure.add_subplot(111)
@@ -1139,6 +1316,8 @@ class ResultViewerWindow(QDialog):
     def _marker_grid(self):
         """Sorted union of all plotted files' frequency points (GHz) - what the
         arrow keys/spinbox arrows step along."""
+        if self._marker_feed:
+            return np.unique(np.concatenate([curve["f_ghz"] for curve, _, _, _ in self._marker_feed]))
         if not self._marker_plotted:
             return np.array([])
         return np.unique(np.concatenate(
@@ -1204,7 +1383,8 @@ class ResultViewerWindow(QDialog):
         else:
             return
         if event.button == 3:
-            self._show_marker_search_menu(ax, kind, m, n, event)
+            if kind not in FEED_KINDS:  # the min/max search is for S-parameter curves
+                self._show_marker_search_menu(ax, kind, m, n, event)
         elif kind != "smith":
             self._set_marker(event.xdata)
         else:
@@ -1287,7 +1467,11 @@ class ResultViewerWindow(QDialog):
         if f is not None:
             for ax, kind, m, n in self._marker_axes:
                 points = []  # (sort key, x, y, color, text)
-                for network, color, _, _ in self._marker_plotted:
+                for curve, color, _, _ in (self._marker_feed if kind in FEED_KINDS else []):
+                    value = feed_value_at(curve, kind, f)
+                    if value is not None:
+                        points.append((value, f, value, color, FEED_KINDS[kind][2].format(value)))
+                for network, color, _, _ in ([] if kind in FEED_KINDS else self._marker_plotted):
                     s = interp_s_at(network, m, n, f)
                     if s is None:
                         continue
@@ -1338,6 +1522,23 @@ class ResultViewerWindow(QDialog):
         table.setVisible(f is not None)
         if f is None:
             return
+        if self.smith_mode == "feed":
+            # one row per feed line curve: line impedance, effective permittivity, loss
+            table.clear()
+            table.setColumnCount(1 + len(FEED_KINDS))
+            table.setHorizontalHeaderLabels([f"@ {f:.6g} GHz"] + [spec[3] for spec in FEED_KINDS.values()])
+            table.setRowCount(len(self._marker_feed))
+            for row, (curve, color, _, label) in enumerate(self._marker_feed):
+                name_item = QTableWidgetItem(label)
+                name_item.setIcon(self._color_icon(color))
+                table.setItem(row, 0, name_item)
+                for col, kind in enumerate(FEED_KINDS, start=1):
+                    value = feed_value_at(curve, kind, f)
+                    item = QTableWidgetItem("—" if value is None else f"{value:.3f}")
+                    item.setTextAlignment(Qt.AlignRight | Qt.AlignVCenter)
+                    table.setItem(row, col, item)
+            self._fit_marker_table()
+            return
         smith = self.smith_mode in ("smith", "zoom")
         params = sorted(self._checked_params)
         headers = [f"@ {f:.6g} GHz"]
@@ -1371,6 +1572,10 @@ class ResultViewerWindow(QDialog):
                     item.setTextAlignment(Qt.AlignRight | Qt.AlignVCenter)
                     table.setItem(row, col, item)
                     col += 1
+        self._fit_marker_table()
+
+    def _fit_marker_table(self):
+        table = self.marker_table
         table.resizeColumnsToContents()
         # tall enough for up to 6 rows without scrolling (splitter can make it larger)
         visible_rows = min(table.rowCount(), 6)
