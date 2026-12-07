@@ -28,8 +28,10 @@ import re
 import shutil
 
 if __package__ in (None, ""):
+    from config_update import is_absolute_path, join_path, same_path
     from join_pieces import _model_place, joined_path, read_set, result_path
 else:
+    from .config_update import is_absolute_path, join_path, same_path
     from .join_pieces import _model_place, joined_path, read_set, result_path
 
 FREQUENCY_KEYS = ("fstart", "fstop", "fstep", "fpoint", "fdump")
@@ -214,7 +216,8 @@ class PieceSet:
         messages = []
 
         def find(path, folders, stackup=False):
-            if not path or os.path.exists(path):
+            # a relative path is relative to the file's own folder (folders[0]), as setupEM reads it
+            if not path or os.path.exists(join_path(folders[0], path)):
                 return None
             name = os.path.basename(str(path).replace("\\", "/"))
             for folder in folders:
@@ -258,7 +261,7 @@ class PieceSet:
                 values["GdsFile"] = new
                 changed = True
             if set_values.get("SubstrateFile") and values.get("SubstrateFile") != set_values["SubstrateFile"] \
-                    and not os.path.isfile(values.get("SubstrateFile") or ""):
+                    and not os.path.isfile(join_path(folder, values.get("SubstrateFile") or "")):
                 values["SubstrateFile"] = set_values["SubstrateFile"]
                 changed = True
             if changed:
@@ -333,8 +336,14 @@ class PieceSet:
         return out
 
     def shared(self):
-        """The region's settings, the same for every piece (box sides and the piece's own keys left out)."""
-        return {k: v for k, v in self.data.get("saved_values", {}).items() if k not in PIECE_KEYS}
+        """The region's settings, the same for every piece (box sides and the piece's own keys left out). A relative
+        stackup path is taken from the set's folder: a piece's file can be in another folder."""
+        values = {k: v for k, v in self.data.get("saved_values", {}).items() if k not in PIECE_KEYS}
+        stackup = values.get("SubstrateFile")
+        if isinstance(stackup, str) and stackup and not is_absolute_path(stackup):
+            values["SubstrateFile"] = os.path.normpath(
+                os.path.join(self.dir, stackup.replace("\\", "/"))).replace("\\", "/")
+        return values
 
     def region_sides(self):
         """{side: (boundary, margin or None for z, air)} of the whole region"""
@@ -418,6 +427,9 @@ class PieceSet:
         for key, value in values.items():
             if key in PIECE_KEYS or (own and key in MESH_KEYS):
                 continue
+            if key == "SubstrateFile" and isinstance(saved.get(key), str) and isinstance(value, str) \
+                    and same_path(saved[key], value, self.dir):
+                continue                    # the same stackup: the set keeps the path as written (e.g. relative)
             if saved.get(key) != value:
                 if key in saved:            # a setting the tabs add (a default) is no change to report
                     changed.append(key)

@@ -36,7 +36,7 @@ import pathlib
 
 __all__ = ["LAYOUT_KEYS", "port_differences", "layout_differences", "newer_configs", "model_scripts",
            "same_path", "linked_scripts", "model_settings_snapshot", "settings_differences", "is_absolute_path",
-           "join_path"]
+           "join_path", "FILE_KEYS", "relative_file_paths", "portable_file_paths"]
 
 
 def is_absolute_path(path):
@@ -50,6 +50,32 @@ def is_absolute_path(path):
 def join_path(base_dir, path):
     """path taken from base_dir if it is relative (of either OS, see is_absolute_path), else path itself."""
     return path if is_absolute_path(path) else os.path.join(base_dir, path)
+
+
+FILE_KEYS = ("GdsFile", "SubstrateFile")
+
+
+def relative_file_paths(stored, values, folder):
+    """{key: path} of the files a settings file names relative to its folder (stored: its GdsFile/SubstrateFile as
+    written) that were found there (values: after resolve_missing_file_paths). Saving writes them relative again
+    (portable_file_paths), so that a set of folders sharing one stackup stays portable."""
+    return {key: values[key] for key, path in stored.items()
+            if path and not is_absolute_path(path) and values.get(key)
+            and same_path(values[key], str(path).replace("\\", "/"), folder)}
+
+
+def portable_file_paths(values, relative, folder):
+    """A copy of values for a settings file in folder: the files of relative (relative_file_paths) that are still the
+    ones loaded named relative to folder, as the loaded file had them. A file chosen since, or one on another drive,
+    stays absolute."""
+    values = dict(values)
+    for key, path in (relative or {}).items():
+        if values.get(key) and same_path(values[key], path):
+            try:
+                values[key] = os.path.relpath(os.path.abspath(path), os.path.abspath(folder)).replace("\\", "/")
+            except ValueError:          # another drive (Windows)
+                pass
+    return values
 
 
 # saved_values that belong to the layout export, besides the ports

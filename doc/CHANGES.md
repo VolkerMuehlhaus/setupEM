@@ -20,6 +20,8 @@ Each dated section below lists the new features first, then changed behaviour, t
 
 ## Fixes
 
+**Relative paths in a settings file.** A GDSII file or stackup that a `.simcfg` / `.tsimcfg` names with a relative path containing a folder (`../../../SG13G2_FEM_200um.xml`, several model folders sharing one stackup) was looked for from the folder setupEM was started in. Started elsewhere, setupEM fell back to the stackup that ships with gds2palace, with only a note in the log. Such paths are now taken from the settings file's folder, and Save, Save Config and Create Model write them relative again. The same holds for a split region's files and for `python -m setupEM.thermal_results`, which now runs from any folder. ([#75](https://github.com/VolkerMuehlhaus/setupEM/issues/75))
+
 **Crash on exit after File > Preferences.** With PySide6 6.12, setupEM could end with a segmentation fault or "corrupted double-linked list" when it was closed after the Preferences dialog had been opened, also when the dialog was only cancelled. The dialog stayed a child of the main window until the program ended. It is now deleted when it closes.
 
 # What's New - December 1 to 5, 2026 (setupEM 0.21.1)

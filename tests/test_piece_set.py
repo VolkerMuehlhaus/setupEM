@@ -486,3 +486,33 @@ def test_an_export_written_on_another_machine(tmp_path):
     assert os.path.isfile(vf["GdsFile"]) and os.path.basename(vf["GdsFile"]) == "whole.gds", "one folder up"
     assert os.path.isfile(v1["SubstrateFile"]) and os.path.basename(v1["SubstrateFile"]) == "SG13G2_FEM_200um.xml"
     assert PieceSet(path).path_messages == [], "written back once"
+
+
+def test_relative_paths_are_taken_from_the_files_folder(tmp_path, monkeypatch):
+    """A set naming its stackup relative to its folder, a piece its layout relative to the piece's folder: found from
+    any working directory (not replaced by gds2palace's stackup), the set keeps the relative path on a change, and
+    the pieces (in another folder) get the stackup as an absolute path."""
+    import shutil
+    path = make_set(tmp_path)
+    shutil.copy(STACKUP, tmp_path / "SG13G2_FEM_200um.xml")
+    data = json.load(open(path))
+    data["saved_values"]["SubstrateFile"] = "SG13G2_FEM_200um.xml"
+    json.dump(data, open(path, "w"))
+    p1_file = tmp_path / "whole_pieces" / "p1.simcfg"
+    p1_data = json.load(open(p1_file))
+    p1_data["saved_values"]["GdsFile"] = "p1.gds"
+    json.dump(p1_data, open(p1_file, "w"))
+    elsewhere = tmp_path / "elsewhere"
+    elsewhere.mkdir()
+    monkeypatch.chdir(elsewhere)
+
+    s = PieceSet(path)
+    assert s.path_messages == []
+    assert json.load(open(p1_file))["saved_values"]["GdsFile"] == "p1.gds", "found: not rewritten"
+    p1 = s.rows()[0]
+    stackup = s.effective_values(p1)["SubstrateFile"]
+    assert os.path.normcase(stackup) == os.path.normcase(str(tmp_path / "SG13G2_FEM_200um.xml").replace("\\", "/"))
+    changed = s.store(p1, dict(s.effective_values(p1), fstop=60.0))
+    assert changed == ["fstop"], "the same stackup, absolute in the tabs: no change"
+    assert json.load(open(path))["saved_values"]["SubstrateFile"] == "SG13G2_FEM_200um.xml"
+    assert json.load(open(p1_file))["saved_values"]["SubstrateFile"] == stackup
