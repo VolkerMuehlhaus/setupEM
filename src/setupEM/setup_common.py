@@ -63,14 +63,16 @@ if __package__ in (None, ""):
     from script_model import eval_simple_python_expression, ScriptModel, patch_script, LEGACY_SETTINGS
     from script_probe import probe_script
     from config_update import (model_scripts, newer_configs, same_path, linked_scripts, model_settings_snapshot,
-                               settings_differences, is_absolute_path)
+                               settings_differences, is_absolute_path, FILE_KEYS, relative_file_paths,
+                               portable_file_paths)
     from script_writer import FILL_FACTOR_CORRECTION_SOLVERS, PALACE_LINEAR_SOLVER_SETTINGS, NO_GUI_EXPORT_LINE
 else:
     from . import gds_hierarchy_scan
     from .script_model import eval_simple_python_expression, ScriptModel, patch_script, LEGACY_SETTINGS
     from .script_probe import probe_script
     from .config_update import (model_scripts, newer_configs, same_path, linked_scripts, model_settings_snapshot,
-                                settings_differences, is_absolute_path)
+                                settings_differences, is_absolute_path, FILE_KEYS, relative_file_paths,
+                                portable_file_paths)
     from .script_writer import FILL_FACTOR_CORRECTION_SOLVERS, PALACE_LINEAR_SOLVER_SETTINGS, NO_GUI_EXPORT_LINE
 
 # ------------------------------------------------------------------
@@ -388,11 +390,21 @@ def resolve_missing_file_paths(saved_values, reference_dir, keys=("GdsFile", "Su
 
     A stackup not found there is looked up among the stackups that ship with gds2palace (the same name): a
     script written on Windows names D:/.../XML_stackup/latest/IHP/<name>, the same file is elsewhere on Linux.
+
+    A relative path (also ../../stackup.xml) is relative to reference_dir, never to setupEM's working directory;
+    found there, it becomes that absolute path without a message (it is the file the settings file names).
     """
     messages = []
     for key in keys:
         old_path = saved_values.get(key)
-        if not old_path or os.path.isfile(old_path):
+        if not old_path:
+            continue
+        if not is_absolute_path(old_path):
+            here = os.path.normpath(os.path.join(reference_dir, str(old_path).replace('\\', '/')))
+            if os.path.isfile(here):
+                saved_values[key] = here.replace('\\', '/')
+                continue
+        elif os.path.isfile(old_path):
             continue
         name = os.path.basename(str(old_path).replace('\\', '/'))
         candidate = os.path.join(reference_dir, name)
@@ -5288,6 +5300,7 @@ class MainWindowBase(QMainWindow):
         self.backup_before_overwrite = None
         self.config_file = None                 # a new model: no settings file yet (Ctrl+S asks for one)
         self._config_baseline = None
+        self._relative_file_paths = {}
         self.saved_values.clear()
         self.materials_list = None
         self.dielectrics_list = None
@@ -5437,10 +5450,14 @@ class MainWindowBase(QMainWindow):
                     # update internal data structure
                     saved_values.clear()
                     saved_values.update(data.get("saved_values"))
-                    # GdsFile/SubstrateFile paths saved on a different OS/network-drive
-                    # mapping often don't resolve here - fall back to a same-named file
-                    # next to this settings file before populating the tabs with them
-                    path_messages = resolve_missing_file_paths(saved_values, os.path.dirname(file_path))
+                    # a relative GdsFile/SubstrateFile is taken from this settings file's folder (and saved
+                    # relative again); paths saved on a different OS/network-drive mapping often don't resolve
+                    # here - fall back to a same-named file next to this settings file before populating the
+                    # tabs with them
+                    folder = os.path.dirname(os.path.abspath(file_path))
+                    stored = {key: saved_values.get(key) for key in FILE_KEYS}
+                    path_messages = resolve_missing_file_paths(saved_values, folder)
+                    self._relative_file_paths = relative_file_paths(stored, saved_values, folder)
                     # update ports/thermal objects, separate from the other internal data
                     self.apply_native_config_data(data)
                     self.load_all_tabs()
@@ -5483,6 +5500,7 @@ class MainWindowBase(QMainWindow):
                 leave_current_script()
                 self.config_file = None         # a model from a script: no settings file for Ctrl+S to write
                 self._config_baseline = None
+                self._relative_file_paths = {}
                 self._update_in_place_menu()
                 if not quiet and self.piece_set is not None:
                     self.piece_set = None       # another model: the split region is closed
@@ -6100,7 +6118,7 @@ class MainWindowBase(QMainWindow):
                 return None
             if not isinstance(existing, dict) or existing.get("application") != self.APP_NAME:
                 return None
-        struct = {"application": self.APP_NAME, "data_format": "1.0", "saved_values": self.saved_values,
+        struct = {"application": self.APP_NAME, "data_format": "1.0", "saved_values": self._portable_values(path),
                   "written_with": os.path.basename(script_path)}
         struct.update(self.native_config_extra_struct())
         if os.path.exists(path):
@@ -6680,6 +6698,13 @@ class MainWindowBase(QMainWindow):
             return False
         return self._config_fingerprint() != self._config_baseline
 
+    def _portable_values(self, filename):
+        """saved_values as the settings file filename gets them: a GdsFile/SubstrateFile that the loaded settings
+        file named relative to its folder is written relative to filename's folder (the tabs keep the absolute
+        path)."""
+        return portable_file_paths(self.saved_values, getattr(self, "_relative_file_paths", {}),
+                                   os.path.dirname(os.path.abspath(filename)))
+
     def _write_config(self, filename, keep_other_keys):
         """Write the settings file; keep_other_keys: keep the file's other top-level keys (e.g. a layout tool's
         model_script link or pieces). Returns True when written. A tab with invalid input says so (its warning) and
@@ -6695,6 +6720,7 @@ class MainWindowBase(QMainWindow):
             if not isinstance(data, dict):
                 data = {}
         data.update(self._config_struct())
+        data["saved_values"] = self._portable_values(filename)
         try:
             with open(filename, "w", encoding="utf-8") as f:
                 json.dump(data, f, indent=4)

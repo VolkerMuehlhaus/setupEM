@@ -33,6 +33,11 @@ import xml.etree.ElementTree as ET
 import numpy as np
 import meshio
 
+if __package__ in (None, ""):
+    from config_update import join_path
+else:
+    from .config_update import join_path
+
 # Elmer's Post File in util_elmer.py is written with "Coordinate Scaling = Real 1e-6"
 # applied on read-in (mesh coordinates in um are scaled down to meters for the solve),
 # so node coordinates recovered from the .vtu are in meters and need to be scaled back
@@ -516,8 +521,15 @@ def temperatures_from_tsimcfg(tsimcfg_path):
         sim_path, basename = values["sim_path"], values["model_basename"]
     except (OSError, ValueError, KeyError, TypeError) as e:
         raise ValueError(f"{tsimcfg_path} is not a setupThermal model with a model folder and name: {e}")
-    run_path = os.path.join(sim_path, "elmer_model", basename + "_data")
+    # relative paths are relative to the .tsimcfg's folder, as setupThermal reads them, so that this runs from
+    # anywhere; no model folder means the GDS file's folder, as in setupThermal
+    folder = os.path.dirname(os.path.abspath(tsimcfg_path))
     gds = values.get("GdsFile") or ""
+    if gds:
+        gds = os.path.normpath(join_path(folder, gds.replace("\\", "/")))
+    sim_path = os.path.normpath(join_path(folder, sim_path.replace("\\", "/"))) if sim_path else \
+        (os.path.dirname(gds) if gds else folder)
+    run_path = os.path.join(sim_path, "elmer_model", basename + "_data")
     thermal_map = read_thermal_map(os.path.splitext(gds)[0] + "_thermalmap.json") if gds else None
     rows, t_ref = device_temperatures(run_path, config.get("thermal", []), thermal_map)
     if not rows:

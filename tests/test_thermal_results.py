@@ -198,6 +198,23 @@ def test_command_line(tmp_path, capsys):
         assert exit_info.value.code == code
 
 
+def test_command_line_with_relative_paths(tmp_path, monkeypatch, capsys):
+    """A .tsimcfg naming its GDS file relative to its folder, with no model folder (that is the GDS file's folder, as
+    in setupThermal): found from any working directory."""
+    model = tmp_path / "testcase" / "models" / "m1"
+    make_result(str(model / "elmer_model" / "cascode_thermal_data"))
+    (model / "cascode_thermal_thermalmap.json").write_text(json.dumps(MAP))
+    tsimcfg = tmp_path / "testcase" / "cascode_thermal.tsimcfg"
+    tsimcfg.write_text(json.dumps({"application": "setupThermal", "thermal": THERMAL, "saved_values": {
+        "sim_path": "", "model_basename": "cascode_thermal", "GdsFile": "models/m1/cascode_thermal.gds"}}))
+    elsewhere = tmp_path / "elsewhere"
+    elsewhere.mkdir()
+    monkeypatch.chdir(elsewhere)
+    assert thermal_results.main([str(tsimcfg)]) == 0
+    assert "Q1" in capsys.readouterr().out, "the instance name from the thermal map next to the GDS file"
+    assert (model / "cascode_thermal_temperatures.csv").is_file()
+
+
 def test_setupthermal_writes_temperatures(tmp_path, monkeypatch):
     """After a run, setupThermal logs the table and writes <model>_temperatures.csv next to the model script."""
     from PySide6.QtWidgets import QApplication, QMessageBox
