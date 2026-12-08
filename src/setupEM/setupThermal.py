@@ -751,7 +751,7 @@ class MeshTab(QWidget):
             "finer mesh. For single devices and cells.\n"
             "coarse: each transistor of the thermal export as one rectangle, its footprint, and the device\n"
             "temperature from a correction in the results. Mesh size at heat sources up to 2 µm. For whole chips.\n"
-            "Resistors stay detailed and get a finer mesh: an eighth of their width (Advanced...).\n"
+            "Resistors stay detailed; heated ones get a finer mesh: an eighth of their width (Advanced...).\n"
             "Needs the thermal map of the KLayout thermal export with footprints, and device data for its technology.")
         self.device_mode_box.activated.connect(self._device_mode_chosen)    # the user's choice, not load_values
         self.device_mode_layout.addWidget(self.device_mode_box)
@@ -970,8 +970,9 @@ class MeshTab(QWidget):
     def _refine_detailed_sources(self, size):
         """A resistor keeps its own heat shape in a coarse model, so its temperature needs a mesh finer than its
         width. Puts the device data's mesh size (gds2palace detailed_mesh_sizes: its width times a measured fraction)
-        for every such heat source of the model into the per-source mesh sizes, where it is below size and the user
-        has no value for that source yet. Returns how many were added."""
+        for every such heat source of the model with power into the per-source mesh sizes, where it is below size and
+        the user has no value for that source yet. An unheated resistor needs no finer mesh: its temperature is the
+        chip's around it. Returns how many were added."""
         if not hasattr(thermal_devices, "detailed_mesh_sizes"):
             return 0
         thermal_tab = getattr(self.MainWindow, "thermal_tab", None)
@@ -980,7 +981,7 @@ class MeshTab(QWidget):
         if not path or not os.path.isfile(path) or not os.path.isfile(gdsfile):
             return 0
         model_sources = {o.source_layernum for o in thermal_objects.objects
-                         if isinstance(o, simulation_setup.heatsource)}
+                         if isinstance(o, simulation_setup.heatsource) and o.power > 0}
         try:
             tmap = thermal_map.read_thermal_map(path)
             data = thermal_devices.read_device_data(tmap.get("technology"))

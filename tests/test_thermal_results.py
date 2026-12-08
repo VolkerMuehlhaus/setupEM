@@ -321,7 +321,8 @@ def test_device_heat_sources_choice(tmp_path, monkeypatch):
 
 def test_coarse_refines_detailed_resistors(tmp_path, monkeypatch):
     """Choosing coarse puts the device data's mesh size (gds2palace detailed_mesh_sizes: the body width / 8) for each
-    resistor of the model into the per-source mesh sizes; a value the user already set for a source stays."""
+    heated resistor of the model into the per-source mesh sizes; a value the user already set for a source stays,
+    and a resistor at 0 W gets none."""
     gdstk = pytest.importorskip("gdstk")
     setupthermal, win = _setupthermal_window(monkeypatch)
     if not hasattr(setupthermal.thermal_devices, "detailed_mesh_sizes"):
@@ -333,17 +334,19 @@ def test_coarse_refines_detailed_resistors(tmp_path, monkeypatch):
     cell.add(gdstk.rectangle((20, 0), (20.5, 4.29), layer=203))     # rhigh 0.5 um wide
     cell.add(gdstk.rectangle((30, 0), (32.33, 0.655), layer=204))   # rsil 0.655 um wide
     cell.add(gdstk.rectangle((40, 0), (41, 1), layer=205))          # rppd, not a heat source of the model
+    cell.add(gdstk.rectangle((50, 0), (53, 12), layer=206))         # rppd 3 um wide, a heat source at 0 W
     lib.write_gds(str(tmp_path / "chip.gds"))
     footprint = {"rect_um": [0, 0, 10, 5], "target_layer": "Activ", "from": "shape"}
     tmap = {"format": 1, "technology": "ihp_sg13", "sources": [
         {"layer": 202, "device": "npn13G2@0,0", "pcell": "npn13G2", "footprint": footprint},
         {"layer": 203, "device": "rhigh@20,0", "pcell": "rhigh"},
         {"layer": 204, "device": "rsil@30,0", "pcell": "rsil"},
-        {"layer": 205, "device": "rppd@40,0", "pcell": "rppd"}]}
+        {"layer": 205, "device": "rppd@40,0", "pcell": "rppd"},
+        {"layer": 206, "device": "rppd@50,0", "pcell": "rppd"}]}
     (tmp_path / "chip_thermalmap.json").write_text(json.dumps(tmap))
     objects = setupthermal.simulation_setup.all_thermal_objects()
-    for layer in (202, 203, 204):
-        objects.add_heatsource(setupthermal.simulation_setup.heatsource(power=1e-3, source_layernum=layer,
+    for layer, power in ((202, 1e-3), (203, 1e-3), (204, 1e-3), (206, 0.0)):
+        objects.add_heatsource(setupthermal.simulation_setup.heatsource(power=power, source_layernum=layer,
                                                                         target_layername="HEAT_RESISTOR"))
     monkeypatch.setattr(setupthermal, "thermal_objects", objects)
     win.file_tab.gds_file_edit.setText(str(tmp_path / "chip.gds"))
