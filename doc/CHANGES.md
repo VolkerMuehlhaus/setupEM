@@ -14,9 +14,18 @@ Each dated section below lists the new features first, then changed behaviour, t
 
 # What's New - December 8, 2026 (not released yet)
 
+## New
+
+**setupThermal: coarse device models.** The new choice **Device heat sources** on the Mesh tab: **coarse** replaces each transistor of a KLayout thermal export by its footprint, so that a whole chip can be meshed coarsely, and the device table adds the device temperature from a correction (needs a gds2palace with coarse device models). Resistors stay detailed and get a finer mesh of their own (an eighth of their width, under **Advanced...**). See "[Mesh tab (setupThermal)](setupEM_userguide.md#mesh-tab-setupthermal)" in the User's Guide.
+
 ## Changed
 
 **Stackup preview: more decimals.** Permittivity is shown with up to 2 decimals (3.95 instead of 4.0), the conductivity of a dielectric with up to 3 decimals (0.025 for high-resistivity silicon instead of 0.0), thicknesses and distances between layers with up to 4 decimals (0.6763µm instead of 0.676µm), without trailing zeros. The labels left of the metals have more room, so they are no longer cut off.
+
+## Fixes
+
+**Temperature per device with several Elmer processes.** The device table read the temperatures from one result file, which with several processes held only part of the model. With a gds2palace that writes `thermal_sources.dat`, they now come from that file, for the whole model.
+
 
 # What's New - December 7, 2026 (setupEM 0.22.1)
 
