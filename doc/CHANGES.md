@@ -12,6 +12,12 @@ The main new features of the last months, with the version that brought them:
 
 Each dated section below lists the new features first, then changed behaviour, then fixes.
 
+# What's New - December 8, 2026 (not released yet)
+
+## Changed
+
+**Stackup preview: more decimals.** Permittivity is shown with up to 2 decimals (3.95 instead of 4.0), thicknesses and distances between layers with up to 4 decimals (0.6763µm instead of 0.676µm), without trailing zeros. The labels left of the metals have more room, so they are no longer cut off.
+
 # What's New - December 7, 2026 (setupEM 0.22.1)
 
 ## Changed
