@@ -1461,7 +1461,7 @@ def format_um(value, decimals=4):
 def default_stackup_dielectric_label(dielectric, material):
     material_string = f'εr={format_decimals(material.eps, 2)}'
     if material.sigma > 1e-3:
-        material_string = material_string + f' σ={material.sigma:.1f}'
+        material_string = material_string + f' σ={format_decimals(material.sigma, 3)}'
     material_string = material_string + '\n' + format_um(dielectric.thickness)
     return material_string
 
