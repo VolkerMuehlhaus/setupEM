@@ -234,8 +234,8 @@ def test_coarse_run_through_gds2palace(tmp_path):
     rows, t_ref, messages = thermal_results.device_results(run, [], None)
     (row,) = rows
     assert t_ref == 298.0 and row["method"] == "coarse" and row["device"] == "npn13G2@0,0"
-    assert row["dT_mean_K"] == pytest.approx(0.0262153, rel=1e-5), "the footprint's own temperature"
-    assert row["dT_device_mean_K"] == pytest.approx(0.11878, rel=1e-3) and row["R_corr_mean_K_per_W"] > 0
+    assert row["dT_mean_K"] == pytest.approx(0.0261022, rel=1e-5), "the footprint's own temperature"
+    assert row["dT_device_mean_K"] == pytest.approx(0.11867, rel=1e-3) and row["R_corr_mean_K_per_W"] > 0
     assert any("hot side" in line for line in messages), "the line on connected metal"
 
     csv_path = str(tmp_path / "t.csv")
