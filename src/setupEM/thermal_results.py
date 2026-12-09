@@ -381,6 +381,19 @@ def read_body_names(run_path):
     return names
 
 
+def read_source_devices(run_path):
+    """{heat source body name: (device type, target layer)} from gds2palace's thermal_sources.json in run_path, which
+    every thermal run of a newer gds2palace writes; the device type is "" for a heat source that is not a device of the
+    thermal map. {} if there is no such file."""
+    try:
+        with open(os.path.join(run_path, "thermal_sources.json"), encoding="utf-8") as f:
+            sources = json.load(f).get("sources", [])
+        return {s["body"]: (s.get("pcell") or "", s.get("target_layer") or "") for s in sources
+                if isinstance(s, dict) and s.get("body")}
+    except (OSError, ValueError, AttributeError, TypeError):
+        return {}
+
+
 def _as_tetrahedra(corners, body, nodes):
     """corner node indices (n x 4) and body ids of volume cells with `nodes` corners: tetrahedra as they are, prisms
     split into three tetrahedra each"""

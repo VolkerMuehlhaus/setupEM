@@ -20,6 +20,8 @@ Each dated section below lists the new features first, then changed behaviour, t
 
 ## Changed
 
+**Field viewer: shorter layer list.** In the right-click list of the Z clip slider, bodies at the same height now share one entry: the parts of a layer with different via fill factors (Via1_x1.00, Via1_x0.44, ...) appear once as Via1, and the heat sources are counted per device type, e.g. "Activ + heat sources: 24 × npn13G2". A whole chip's list gets much shorter (89 entries to 23 in a test chip).
+
 **Stackup preview: more decimals.** Permittivity is shown with up to 2 decimals (3.95 instead of 4.0), the conductivity of a dielectric with up to 3 decimals (0.025 for high-resistivity silicon instead of 0.0), thicknesses and distances between layers with up to 4 decimals (0.6763µm instead of 0.676µm), without trailing zeros. The labels left of the metals have more room, so they are no longer cut off.
 
 ## Fixes

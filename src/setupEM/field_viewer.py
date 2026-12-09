@@ -101,12 +101,12 @@ from pyvistaqt import QtInteractor
 if __package__ in (None, ""):
     from palace_results import find_paraview_files, is_amr_iteration_path
     from thermal_results import find_thermal_paraview_file, temperature_key, is_temperature_array, THERMAL_ARRAY_UNITS, \
-        read_body_names
+        read_body_names, read_source_devices
     from cli_common import add_version_argument
 else:
     from .palace_results import find_paraview_files, is_amr_iteration_path
     from .thermal_results import find_thermal_paraview_file, temperature_key, is_temperature_array, THERMAL_ARRAY_UNITS, \
-        read_body_names
+        read_body_names, read_source_devices
     from .cli_common import add_version_argument
 
 
@@ -792,6 +792,67 @@ def _body_z_ranges(mesh, body_names):
         in_body = body == body_id
         ranges.append((name, float(cell_zmin[in_body].min()), float(cell_zmax[in_body].max())))
     return sorted(ranges, key=lambda r: (-r[2], -r[1]))
+
+
+# gds2palace splits a layer into one body per fill factor (merged vias, device blocks): Via1_x1.00, Via1_x0.44, ...
+_FILL_FACTOR_SUFFIX = re.compile(r"_x\d+(\.\d+)?$")
+# z ranges that differ by less than this share of the model height are the same level
+_SAME_LEVEL_TOLERANCE = 1e-6
+# heat sources without device data are listed by name up to this count, beyond it only counted
+_MAX_SOURCE_NAMES = 3
+_SOURCE_PREFIX = "source_"      # gds2palace names the body of a heat source source_<GDS layer>
+
+
+def _source_label(names, devices):
+    """The heat sources part of a layer menu entry: counted per device type, from thermal_sources.json (devices:
+    {body name: (device type, target layer)}); heat sources without a device type by name, or counted if many."""
+    counts, unnamed = {}, []
+    for name in names:
+        device = devices.get(name, ("", ""))[0]
+        if device:
+            counts[device] = counts.get(device, 0) + 1
+        else:
+            unnamed.append(name)
+    parts = [f"{count} × {device}" for device, count in sorted(counts.items(), key=lambda item: -item[1])]
+    if counts:
+        if unnamed:
+            parts.append(f"{len(unnamed)} other")
+        return "heat sources: " + ", ".join(parts)
+    if len(unnamed) <= _MAX_SOURCE_NAMES:
+        return " + ".join(unnamed)
+    return f"{len(unnamed)} heat sources"
+
+
+def _layer_levels(ranges, devices=None):
+    """The layer menu's entries: the bodies of ranges ([(name, zmin, zmax)], top down, from _body_z_ranges) that lie
+    at the same z range joined into one entry, as the clip plane can't tell them apart: the fill factor parts of a
+    layer (Via1_x1.00, Via1_x0.44) under the layer's name, the heat sources counted per device type (devices, from
+    read_source_devices), together with the layers at their level ("Activ + heat sources: 32 × npn13G2").
+    [(label, zmin, zmax)], top down."""
+    devices = devices or {}
+    if not ranges:
+        return []
+    tolerance = _SAME_LEVEL_TOLERANCE * (max(r[2] for r in ranges) - min(r[1] for r in ranges))
+    levels = []     # [zmin, zmax, layer names, source names]
+    for name, zmin, zmax in ranges:
+        level = next((lv for lv in levels if abs(lv[0] - zmin) <= tolerance and abs(lv[1] - zmax) <= tolerance), None)
+        if level is None:
+            level = [zmin, zmax, [], []]
+            levels.append(level)
+        if name.startswith(_SOURCE_PREFIX):
+            level[3].append(name)
+        else:
+            layer = _FILL_FACTOR_SUFFIX.sub("", name)
+            if layer not in level[2]:
+                level[2].append(layer)
+    result = []
+    for zmin, zmax, layers, sources in levels:
+        parts = layers + ([_source_label(sources, devices)] if sources else [])
+        label = " + ".join(parts)
+        if label.startswith("heat sources"):
+            label = "H" + label[1:]
+        result.append((label, zmin, zmax))
+    return result
 
 
 class _ArrayCombo(QComboBox):
@@ -2180,11 +2241,13 @@ class FieldViewerWindow(QDialog):
 
     def _refresh_layers(self):
         """Layers of the loaded mesh for the layer menu: the bodies of an Elmer thermal result, named in its
-        mesh/mesh.names."""
+        mesh/mesh.names, joined per z range (_layer_levels)."""
         ranges = []
         if self.source == _ELMER_THERMAL and self._full_mesh is not None:
             try:
-                ranges = _body_z_ranges(self._full_mesh, read_body_names(os.path.dirname(os.path.abspath(self.file_path))))
+                run_path = os.path.dirname(os.path.abspath(self.file_path))
+                ranges = _layer_levels(_body_z_ranges(self._full_mesh, read_body_names(run_path)),
+                                       read_source_devices(run_path))
             except Exception:
                 ranges = []     # the layer menu is a convenience: never block loading the result
         self._layer_ranges = ranges

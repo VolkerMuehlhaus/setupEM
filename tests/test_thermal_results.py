@@ -470,3 +470,31 @@ def test_field_viewer_layers_from_mesh(tmp_path):
         assert window._layer_menu() is None and window.clip_slider.toolTip() == "", "Z axis only"
     finally:
         window.close()
+
+
+def test_layer_menu_joins_bodies_at_one_level(tmp_path):
+    """One menu entry per z range: the fill factor parts of a layer under its name, the heat sources counted per
+    device type from thermal_sources.json, together with the layer at their level; without device data, a few heat
+    sources by name, many counted."""
+    from setupEM import field_viewer
+    ranges = [("SiO2", 0.0, 10e-6), ("Via1_x1.00", 5e-6, 6e-6), ("Via1_x0.44", 5e-6, 6e-6 * (1 + 1e-9)),
+              ("Metal1", 4e-6, 5e-6), ("Activ", 0.0, 1e-6), ("source_203", 0.0, 1e-6), ("source_204", 0.0, 1e-6),
+              ("source_205", 0.0, 1e-6), ("source_202", 1e-6, 2e-6)]
+    devices = {"source_203": ("npn13G2", "Activ"), "source_204": ("npn13G2", "Activ"),
+               "source_205": ("", "Activ"), "source_202": ("rppd", "HEAT_RESISTOR")}
+    assert field_viewer._layer_levels(ranges, devices) == [
+        ("SiO2", 0.0, 10e-6), ("Via1", 5e-6, 6e-6), ("Metal1", 4e-6, 5e-6),
+        ("Activ + heat sources: 2 × npn13G2, 1 other", 0.0, 1e-6), ("Heat sources: 1 × rppd", 1e-6, 2e-6)]
+    assert field_viewer._layer_levels(ranges)[3][0] == "Activ + source_203 + source_204 + source_205"
+    many = [(f"source_{n}", 0.0, 1e-6) for n in range(202, 206)]
+    assert field_viewer._layer_levels(many) == [("4 heat sources", 0.0, 1e-6)]
+    assert field_viewer._layer_levels([]) == []
+
+    run = tmp_path / "run"
+    run.mkdir()
+    assert thermal_results.read_source_devices(str(run)) == {}
+    (run / "thermal_sources.json").write_text(json.dumps({"sources": [
+        {"body": "source_203", "target_layer": "Activ", "pcell": "npn13G2"},
+        {"body": "source_210", "target_layer": "Metal1", "pcell": None}]}), encoding="utf-8")
+    assert thermal_results.read_source_devices(str(run)) == {"source_203": ("npn13G2", "Activ"),
+                                                             "source_210": ("", "Metal1")}
