@@ -493,7 +493,7 @@ The temperatures include the heat of all devices in the model. For the self-heat
 
 **Coarse device models.** With Device heat sources set to coarse, T mean and T max are those of the footprint, which is cooler than the device. The table then also has **Device T mean** and **Device T max**: the footprint's temperature plus the device's own correction, from device data in gds2palace. A device without data, or outside their range, gets no device temperature, and the Note column says why. The CSV file has the same columns (`T_device_mean_K`, `T_device_max_K`, their `dT_device_*`, `R_corr_*`, `method`, `note`) after the ones above, and the messages of the run as comment lines. Metal connected to a transistor is not part of the correction: where it carries heat away, the device temperature is on the hot side.
 
-With a gds2palace that writes `thermal_sources.dat` (newer than 0.13.3), the temperatures per heat source come from that file, which Elmer writes for the whole model also when it runs on several processes. Before, they were read from one result file, which with several processes held only part of the model.
+With a gds2palace that writes `thermal_sources.dat` (0.14.0 and newer), the temperatures per heat source come from that file, which Elmer writes for the whole model also when it runs on several processes. Before, they were read from one result file, which with several processes held only part of the model.
 
 Without the GUI: `python -m setupEM.thermal_results <model>.tsimcfg` prints the table and writes the same file.
 
