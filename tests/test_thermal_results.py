@@ -168,12 +168,15 @@ def test_device_temperatures_and_csv(tmp_path):
 
     csv_path = str(tmp_path / "t.csv")
     thermal_results.write_temperatures_csv(csv_path, rows, t_ref)
-    lines = open(csv_path).read().splitlines()
+    lines = [line for line in open(csv_path).read().splitlines()]
     assert lines[0].startswith("#") and "300 K" in lines[1]
-    assert lines[2] == "instance,device,pcell,layer,power_W,T_mean_K,T_max_K,dT_mean_K,dT_max_K"
-    assert lines[3].startswith('Q1,"npn13G2@-7230,590",npn13G2,205,0.1,'), "the device id has a comma: quoted"
+    header, row_line = [line for line in lines if not line.startswith("#")]
+    # the columns of before keep their place, the device columns follow
+    assert header.startswith("instance,device,pcell,layer,power_W,T_mean_K,T_max_K,dT_mean_K,dT_max_K,method,")
+    assert row_line.startswith('Q1,"npn13G2@-7230,590",npn13G2,205,0.1,'), "the device id has a comma: quoted"
+    assert ",detailed," in row_line, "a model without coarse sources: the device temperature is the source's own"
     table = thermal_results.format_temperature_table(rows)
-    assert table[0].split()[0] == "Instance" and table[2].startswith("Q1")
+    assert table[0].split()[0] == "Instance" and table[2].startswith("Q1") and "Device" not in table[0]
 
 
 def test_command_line(tmp_path, capsys):
@@ -213,6 +216,172 @@ def test_command_line_with_relative_paths(tmp_path, monkeypatch, capsys):
     assert thermal_results.main([str(tsimcfg)]) == 0
     assert "Q1" in capsys.readouterr().out, "the instance name from the thermal map next to the GDS file"
     assert (model / "cascode_thermal_temperatures.csv").is_file()
+
+
+COARSE_RUN = os.path.join(HERE, "fixtures", "thermal_run_npn13G2_Nx4")   # = gds2palace tests/data (sibling copy)
+coarse_results = pytest.mark.skipif(not thermal_results.DEVICE_RESULTS,
+                                    reason="gds2palace without util_thermal_devices.device_temperatures")
+
+
+@coarse_results
+def test_coarse_run_through_gds2palace(tmp_path):
+    """A run folder with gds2palace's thermal_sources.json/.dat: its results function, with the device temperature
+    of a coarse npn13G2 (Nx = 4, 0.04 mW) and its messages. The .vtu is not needed."""
+    run = str(tmp_path / "run")
+    import shutil
+    shutil.copytree(COARSE_RUN, run)
+    assert thermal_results.has_device_results(run)
+    rows, t_ref, messages = thermal_results.device_results(run, [], None)
+    (row,) = rows
+    assert t_ref == 298.0 and row["method"] == "coarse" and row["device"] == "npn13G2@0,0"
+    assert row["dT_mean_K"] == pytest.approx(0.0261022, rel=1e-5), "the footprint's own temperature"
+    assert row["dT_device_mean_K"] == pytest.approx(0.11867, rel=1e-3) and row["R_corr_mean_K_per_W"] > 0
+    assert any("hot side" in line for line in messages), "the line on connected metal"
+
+    csv_path = str(tmp_path / "t.csv")
+    thermal_results.write_temperatures_csv(csv_path, rows, t_ref, messages)
+    text = open(csv_path, encoding="utf-8").read()
+    assert any("hot side" in line for line in text.splitlines() if line.startswith("#"))
+    header, line = [line for line in text.splitlines() if not line.startswith("#")]
+    assert header.split(",") == thermal_results.TEMPERATURE_COLUMNS
+    table = thermal_results.format_temperature_table(rows)
+    assert "Device T mean" in table[0] and "coarse" in table[2]
+
+
+@coarse_results
+def test_command_line_with_a_coarse_run(tmp_path, capsys):
+    import shutil
+    sim = tmp_path / "model"
+    shutil.copytree(COARSE_RUN, sim / "elmer_model" / "npn_data")
+    tsimcfg = tmp_path / "npn.tsimcfg"
+    tsimcfg.write_text(json.dumps({"application": "setupThermal", "thermal": [], "saved_values": {
+        "sim_path": str(sim), "model_basename": "npn", "GdsFile": str(tmp_path / "npn.gds")}}))
+    assert thermal_results.main([str(tsimcfg)]) == 0
+    out = capsys.readouterr().out
+    assert "Device T mean" in out and "hot side" in out
+    assert ",coarse," in (sim / "npn_temperatures.csv").read_text(encoding="utf-8")
+
+
+def _setupthermal_window(monkeypatch):
+    from PySide6.QtWidgets import QApplication, QMessageBox
+    QApplication.instance() or QApplication([])
+    for name in ("information", "warning", "critical"):
+        monkeypatch.setattr(QMessageBox, name, staticmethod(lambda *a, **k: QMessageBox.Ok))
+    import setupEM.setupThermal as setupthermal
+    return setupthermal, setupthermal.MainWindow()
+
+
+def _close(win):
+    win._script_dirty = False
+    win._config_baseline = None
+    win.close()
+
+
+def test_device_heat_sources_choice(tmp_path, monkeypatch):
+    """'coarse' is offered when the layout's thermal map has footprints and gds2palace has device data for its
+    technology; choosing it proposes 2 µm at the heat sources; it is saved as settings['device_heat_sources']."""
+    setupthermal, win = _setupthermal_window(monkeypatch)
+    if not setupthermal.COARSE_DEVICE_MODELS:
+        _close(win)
+        pytest.skip("gds2palace without coarse device models")
+    tab = win.mesh_tab
+    box = tab.device_mode_box
+    win.file_tab.gds_file_edit.setText(str(tmp_path / "chip.gds"))
+    tab._update_device_mode_choice()
+    assert not box.model().item(1).isEnabled() and "thermal map" in tab.device_mode_note.text()
+
+    tmap = {"format": 1, "technology": "ihp_sg13", "sources": [{"layer": 202, "device": "npn13G2@0,0"}]}
+    (tmp_path / "chip_thermalmap.json").write_text(json.dumps(tmap))
+    tab._update_device_mode_choice()
+    assert not box.model().item(1).isEnabled() and "no footprints" in tab.device_mode_note.text()
+
+    tmap["sources"][0]["footprint"] = {"rect_um": [0, 0, 10, 5], "target_layer": "Activ", "from": "shape"}
+    (tmp_path / "chip_thermalmap.json").write_text(json.dumps(tmap))
+    tab._update_device_mode_choice()
+    assert box.model().item(1).isEnabled() and tab.device_mode_note.text() == ""
+
+    tab.refinement_edit.setText("5")
+    box.setCurrentIndex(1)
+    tab._device_mode_chosen(1)
+    assert tab.refinement_edit.text() == "2" and "2 µm" in tab.device_mode_note.text()
+    assert tab.save_values() and win.saved_values["device_heat_sources"] == "coarse"
+
+    tmap["technology"] = "other_technology"
+    (tmp_path / "chip_thermalmap.json").write_text(json.dumps(tmap))
+    tab._update_device_mode_choice()
+    assert box.model().item(1).isEnabled(), "a model that has coarse keeps it; gds2palace names the problem"
+    assert "no device data" in tab.device_mode_note.text()
+
+    win.saved_values.pop("device_heat_sources")
+    tab.load_values()
+    assert box.currentText() == "detailed", "older settings files are detailed"
+    assert tab.save_values() and win.saved_values["device_heat_sources"] == "detailed"
+    _close(win)
+
+
+def test_coarse_refines_detailed_resistors(tmp_path, monkeypatch):
+    """Choosing coarse puts the device data's mesh size (gds2palace detailed_mesh_sizes: the body width / 8) for each
+    heated resistor of the model into the per-source mesh sizes; a value the user already set for a source stays,
+    and a resistor at 0 W gets none."""
+    gdstk = pytest.importorskip("gdstk")
+    setupthermal, win = _setupthermal_window(monkeypatch)
+    if not hasattr(setupthermal.thermal_devices, "detailed_mesh_sizes"):
+        _close(win)
+        pytest.skip("gds2palace without the mesh rule for detailed sources")
+    lib = gdstk.Library(unit=1e-6, precision=1e-9)
+    cell = lib.new_cell("chip")
+    cell.add(gdstk.rectangle((0, 0), (10, 5), layer=202))           # npn footprint source
+    cell.add(gdstk.rectangle((20, 0), (20.5, 4.29), layer=203))     # rhigh 0.5 um wide
+    cell.add(gdstk.rectangle((30, 0), (32.33, 0.655), layer=204))   # rsil 0.655 um wide
+    cell.add(gdstk.rectangle((40, 0), (41, 1), layer=205))          # rppd, not a heat source of the model
+    cell.add(gdstk.rectangle((50, 0), (53, 12), layer=206))         # rppd 3 um wide, a heat source at 0 W
+    lib.write_gds(str(tmp_path / "chip.gds"))
+    footprint = {"rect_um": [0, 0, 10, 5], "target_layer": "Activ", "from": "shape"}
+    tmap = {"format": 1, "technology": "ihp_sg13", "sources": [
+        {"layer": 202, "device": "npn13G2@0,0", "pcell": "npn13G2", "footprint": footprint},
+        {"layer": 203, "device": "rhigh@20,0", "pcell": "rhigh"},
+        {"layer": 204, "device": "rsil@30,0", "pcell": "rsil"},
+        {"layer": 205, "device": "rppd@40,0", "pcell": "rppd"},
+        {"layer": 206, "device": "rppd@50,0", "pcell": "rppd"}]}
+    (tmp_path / "chip_thermalmap.json").write_text(json.dumps(tmap))
+    objects = setupthermal.simulation_setup.all_thermal_objects()
+    for layer, power in ((202, 1e-3), (203, 1e-3), (204, 1e-3), (206, 0.0)):
+        objects.add_heatsource(setupthermal.simulation_setup.heatsource(power=power, source_layernum=layer,
+                                                                        target_layername="HEAT_RESISTOR"))
+    monkeypatch.setattr(setupthermal, "thermal_objects", objects)
+    win.file_tab.gds_file_edit.setText(str(tmp_path / "chip.gds"))
+    tab = win.mesh_tab
+    tab._refined_cellsize_override = [["source_204", 0.05]]          # the user's own value
+    tab.refinement_edit.setText("5")
+    tab._update_device_mode_choice()
+    tab.device_mode_box.setCurrentIndex(1)
+    tab._device_mode_chosen(1)
+    assert tab._refined_cellsize_override == [["source_204", 0.05], ["source_203", 0.0625]]
+    assert "finer mesh at 1 resistor" in tab.device_mode_note.text() and "2 µm" in tab.device_mode_note.text()
+    assert tab.refined_override_btn.text() == "Advanced... (2)"
+    tab._device_mode_chosen(1)                                       # chosen again: nothing added twice
+    assert len(tab._refined_cellsize_override) == 2
+    assert tab.save_values() and win.saved_values["refined_cellsize_override"] == tab._refined_cellsize_override
+    _close(win)
+
+
+@coarse_results
+def test_setupthermal_log_of_a_coarse_run(tmp_path, monkeypatch):
+    import shutil
+    setupthermal, win = _setupthermal_window(monkeypatch)
+    sim = tmp_path / "model"
+    run = sim / "elmer_model" / "npn_data"
+    shutil.copytree(COARSE_RUN, run)
+    win.saved_values["sim_path"] = str(sim)
+    win.saved_values["model_basename"] = "npn"
+    tab = win.create_model_tab
+    tab.log_area.clear()
+    tab._append_device_temperatures(str(run))
+    log = tab.log_area.toPlainText()
+    assert "Device T mean" in log and "footprint's temperature plus the device correction" in log
+    assert "hot side" in log
+    assert ",coarse," in (sim / "npn_temperatures.csv").read_text(encoding="utf-8")
+    _close(win)
 
 
 def test_setupthermal_writes_temperatures(tmp_path, monkeypatch):
@@ -301,3 +470,31 @@ def test_field_viewer_layers_from_mesh(tmp_path):
         assert window._layer_menu() is None and window.clip_slider.toolTip() == "", "Z axis only"
     finally:
         window.close()
+
+
+def test_layer_menu_joins_bodies_at_one_level(tmp_path):
+    """One menu entry per z range: the fill factor parts of a layer under its name, the heat sources counted per
+    device type from thermal_sources.json, together with the layer at their level; without device data, a few heat
+    sources by name, many counted."""
+    from setupEM import field_viewer
+    ranges = [("SiO2", 0.0, 10e-6), ("Via1_x1.00", 5e-6, 6e-6), ("Via1_x0.44", 5e-6, 6e-6 * (1 + 1e-9)),
+              ("Metal1", 4e-6, 5e-6), ("Activ", 0.0, 1e-6), ("source_203", 0.0, 1e-6), ("source_204", 0.0, 1e-6),
+              ("source_205", 0.0, 1e-6), ("source_202", 1e-6, 2e-6)]
+    devices = {"source_203": ("npn13G2", "Activ"), "source_204": ("npn13G2", "Activ"),
+               "source_205": ("", "Activ"), "source_202": ("rppd", "HEAT_RESISTOR")}
+    assert field_viewer._layer_levels(ranges, devices) == [
+        ("SiO2", 0.0, 10e-6), ("Via1", 5e-6, 6e-6), ("Metal1", 4e-6, 5e-6),
+        ("Activ + heat sources: 2 × npn13G2, 1 other", 0.0, 1e-6), ("Heat sources: 1 × rppd", 1e-6, 2e-6)]
+    assert field_viewer._layer_levels(ranges)[3][0] == "Activ + source_203 + source_204 + source_205"
+    many = [(f"source_{n}", 0.0, 1e-6) for n in range(202, 206)]
+    assert field_viewer._layer_levels(many) == [("4 heat sources", 0.0, 1e-6)]
+    assert field_viewer._layer_levels([]) == []
+
+    run = tmp_path / "run"
+    run.mkdir()
+    assert thermal_results.read_source_devices(str(run)) == {}
+    (run / "thermal_sources.json").write_text(json.dumps({"sources": [
+        {"body": "source_203", "target_layer": "Activ", "pcell": "npn13G2"},
+        {"body": "source_210", "target_layer": "Metal1", "pcell": None}]}), encoding="utf-8")
+    assert thermal_results.read_source_devices(str(run)) == {"source_203": ("npn13G2", "Activ"),
+                                                             "source_210": ("", "Metal1")}

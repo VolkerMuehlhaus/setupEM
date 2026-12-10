@@ -38,6 +38,14 @@ if __package__ in (None, ""):
 else:
     from .config_update import join_path
 
+try:
+    # gds2palace's results command: the temperature per heat source from thermal_sources.dat (correct with MPI) and,
+    # for coarse device models, the device temperature
+    from gds2palace import util_thermal_devices as _thermal_devices
+except ImportError:     # an older gds2palace
+    _thermal_devices = None
+DEVICE_RESULTS = _thermal_devices is not None and hasattr(_thermal_devices, "device_temperatures")
+
 # Elmer's Post File in util_elmer.py is written with "Coordinate Scaling = Real 1e-6"
 # applied on read-in (mesh coordinates in um are scaled down to meters for the solve),
 # so node coordinates recovered from the .vtu are in meters and need to be scaled back
@@ -373,6 +381,19 @@ def read_body_names(run_path):
     return names
 
 
+def read_source_devices(run_path):
+    """{heat source body name: (device type, target layer)} from gds2palace's thermal_sources.json in run_path, which
+    every thermal run of a newer gds2palace writes; the device type is "" for a heat source that is not a device of the
+    thermal map. {} if there is no such file."""
+    try:
+        with open(os.path.join(run_path, "thermal_sources.json"), encoding="utf-8") as f:
+            sources = json.load(f).get("sources", [])
+        return {s["body"]: (s.get("pcell") or "", s.get("target_layer") or "") for s in sources
+                if isinstance(s, dict) and s.get("body")}
+    except (OSError, ValueError, AttributeError, TypeError):
+        return {}
+
+
 def _as_tetrahedra(corners, body, nodes):
     """corner node indices (n x 4) and body ids of volume cells with `nodes` corners: tetrahedra as they are, prisms
     split into three tetrahedra each"""
@@ -438,6 +459,12 @@ def source_temperatures(run_path):
 
 def read_thermal_map(path):
     """The thermal export's map (<layout>_thermalmap.json, with the instance names), or None."""
+    if _thermal_devices is not None:
+        # gds2palace's reader, the one that builds the model: it also refuses a map of a newer format
+        try:
+            return _thermal_devices.util_thermal_map.read_thermal_map(path)
+        except (ValueError, TypeError):
+            return None
     try:
         with open(path, encoding="utf-8") as f:
             data = json.load(f)
@@ -446,12 +473,9 @@ def read_thermal_map(path):
     return data if isinstance(data, dict) and isinstance(data.get("sources"), list) else None
 
 
-def device_temperatures(run_path, thermal, thermal_map=None):
-    """(rows, reference temperature) per heat source of the Elmer result in run_path, ordered by GDS layer.
-    thermal: the model's heat sources and constant temperatures as dicts with type ('source' / 'constanttemp'),
-    source_layernum, power or temp, as in a .tsimcfg. thermal_map: the thermal export's map, for the instance
-    names (None: none). A row has layer, instance, device, pcell, power_W, T_mean_K, T_max_K, dT_mean_K, dT_max_K;
-    dT is relative to the reference temperature, the lowest constant temperature of the model."""
+def _vtu_device_temperatures(run_path, thermal, thermal_map=None):
+    """device_temperatures from the .vtu: for a model built by a gds2palace without thermal_sources.json. Reads one
+    file, so with MPI one partition only."""
     temperatures = source_temperatures(run_path)
     if not temperatures:
         return [], None
@@ -466,16 +490,57 @@ def device_temperatures(run_path, thermal, thermal_map=None):
         rows.append({"layer": layer, "instance": device.get("instance") or "", "device": device.get("device", ""),
                      "pcell": device.get("pcell", ""), "power_W": power.get(layer), "T_mean_K": t_mean,
                      "T_max_K": t_max, "dT_mean_K": None if t_ref is None else t_mean - t_ref,
-                     "dT_max_K": None if t_ref is None else t_max - t_ref})
+                     "dT_max_K": None if t_ref is None else t_max - t_ref,
+                     # a detailed heat source: the device's temperature is the heat source's own
+                     "method": "detailed", "T_device_mean_K": t_mean, "T_device_max_K": t_max,
+                     "dT_device_mean_K": None if t_ref is None else t_mean - t_ref,
+                     "dT_device_max_K": None if t_ref is None else t_max - t_ref,
+                     "R_corr_mean_K_per_W": None, "R_corr_max_K_per_W": None, "note": ""})
     return rows, t_ref
 
 
-_TEMPERATURE_COLUMNS = ["instance", "device", "pcell", "layer", "power_W", "T_mean_K", "T_max_K", "dT_mean_K",
-                        "dT_max_K"]
+def has_device_results(run_path):
+    """True if the run folder has gds2palace's record of the heat sources and Elmer's temperature per heat source
+    (models built by a gds2palace with util_thermal_devices)."""
+    return DEVICE_RESULTS and all(os.path.isfile(os.path.join(run_path, name)) for name in
+                                  (_thermal_devices.SOURCES_FILE, _thermal_devices.SOURCES_DAT))
 
 
-def write_temperatures_csv(path, rows, t_ref):
-    """Write the rows of device_temperatures() as CSV, after comment lines that say what the columns mean."""
+def device_results(run_path, thermal, thermal_map=None):
+    """(rows, reference temperature, messages) per heat source of the Elmer result in run_path.
+
+    From gds2palace's results function (util_thermal_devices.device_temperatures) when the run folder has its files:
+    the temperatures of the whole heat source also with MPI, the device temperature of coarse device models and the
+    messages that go with them; the device names then come from the thermal map the model was built with. Otherwise
+    from the .vtu, with thermal (the model's heat sources and constant temperatures as dicts with type, source_layernum,
+    power or temp, as in a .tsimcfg) and thermal_map (the thermal export's map, for the instance names, or None).
+
+    A row has the keys of TEMPERATURE_COLUMNS: instance, device, pcell, layer, power_W, T_mean_K, T_max_K, dT_mean_K,
+    dT_max_K (the heat source's volume-weighted mean and hottest node; dT relative to the reference temperature, the
+    lowest constant temperature of the model), method ('detailed' or 'coarse'), T_device_mean_K, T_device_max_K,
+    dT_device_mean_K, dT_device_max_K, R_corr_mean_K_per_W, R_corr_max_K_per_W, note (None where there is no
+    value). Raises ValueError if gds2palace's files can't be read."""
+    if has_device_results(run_path):
+        rows, messages, t_ref = _thermal_devices.device_temperatures(run_path)
+        return rows, t_ref, messages
+    rows, t_ref = _vtu_device_temperatures(run_path, thermal, thermal_map)
+    return rows, t_ref, []
+
+
+def device_temperatures(run_path, thermal, thermal_map=None):
+    """(rows, reference temperature) of device_results, without its messages."""
+    rows, t_ref, _ = device_results(run_path, thermal, thermal_map)
+    return rows, t_ref
+
+
+TEMPERATURE_COLUMNS = ["instance", "device", "pcell", "layer", "power_W", "T_mean_K", "T_max_K", "dT_mean_K",
+                       "dT_max_K", "method", "T_device_mean_K", "T_device_max_K", "dT_device_mean_K",
+                       "dT_device_max_K", "R_corr_mean_K_per_W", "R_corr_max_K_per_W", "note"]
+
+
+def write_temperatures_csv(path, rows, t_ref, messages=()):
+    """Write the rows of device_results() as CSV, after comment lines that say what the columns mean and the
+    messages."""
     with open(path, "w", newline="", encoding="utf-8") as f:
         f.write("# Temperature per heat source from the Elmer thermal result. T_mean: volume-weighted average over "
                 "the heat source, T_max: its hottest mesh node.\n")
@@ -484,33 +549,49 @@ def write_temperatures_csv(path, rows, t_ref):
                     "simulator's temperature rise per instance, e.g. trise / dtemp).\n")
         else:
             f.write("# dT: none, the model has no constant temperature.\n")
+        f.write("# T_device: the device's temperature. method coarse: its footprint's plus the device correction "
+                "R_corr (K/W at the reference conditions of the device data); detailed: the heat source's own.\n")
+        for line in messages:
+            f.write("# " + line + "\n")
         writer = csv.writer(f)
-        writer.writerow(_TEMPERATURE_COLUMNS)
+        writer.writerow(TEMPERATURE_COLUMNS)
         for row in rows:
-            writer.writerow(["" if row[k] is None else f"{row[k]:.6g}" if isinstance(row[k], float) else row[k]
-                             for k in _TEMPERATURE_COLUMNS])
+            writer.writerow(["" if row.get(k) is None else f"{row[k]:.6g}" if isinstance(row[k], float) else row[k]
+                             for k in TEMPERATURE_COLUMNS])
 
 
 def format_temperature_table(rows):
-    """The rows of device_temperatures() as aligned text lines for the log."""
+    """The rows of device_results() as aligned text lines for the log. With coarse device models also the device
+    temperature and the notes."""
+    coarse = any(row.get("method") == "coarse" for row in rows)
     headers = ["Instance", "Layer", "Power", "T mean", "T max", "dT mean", "dT max"]
+    if coarse:
+        headers += ["Method", "Device T mean", "Device T max", "Note"]
 
     def kelvin(value):
         return "n/a" if value is None else f"{value:.1f} K"
 
-    table = [[row["instance"] or row["device"] or "-", str(row["layer"]),
-              "n/a" if row["power_W"] is None else f"{row['power_W']:g} W", kelvin(row["T_mean_K"]),
-              kelvin(row["T_max_K"]), kelvin(row["dT_mean_K"]), kelvin(row["dT_max_K"])] for row in rows]
+    table = []
+    for row in rows:
+        cells = [row["instance"] or row["device"] or "-", str(row["layer"]),
+                 "n/a" if row["power_W"] is None else f"{row['power_W']:g} W", kelvin(row["T_mean_K"]),
+                 kelvin(row["T_max_K"]), kelvin(row["dT_mean_K"]), kelvin(row["dT_max_K"])]
+        if coarse:
+            cells += [row.get("method") or "", kelvin(row.get("T_device_mean_K")),
+                      kelvin(row.get("T_device_max_K")), row.get("note") or ""]
+        table.append(cells)
     widths = [max(len(headers[i]), *(len(r[i]) for r in table)) for i in range(len(headers))]
+    left = {0, len(headers) - 1} if coarse else {0}
 
     def fmt_row(cells):
-        return " | ".join(cell.ljust(widths[i]) if i == 0 else cell.rjust(widths[i]) for i, cell in enumerate(cells))
+        return " | ".join(cell.ljust(widths[i]) if i in left else cell.rjust(widths[i])
+                          for i, cell in enumerate(cells)).rstrip()
 
     return [fmt_row(headers), "-+-".join("-" * w for w in widths)] + [fmt_row(r) for r in table]
 
 
 def temperatures_from_tsimcfg(tsimcfg_path):
-    """(rows, reference temperature, csv path written) for a setupThermal model: its Elmer result in
+    """(rows, reference temperature, csv path written, messages) for a setupThermal model: its Elmer result in
     <sim_path>/elmer_model/<model>_data, the instance names from the thermal map next to its GDS file; writes
     <sim_path>/<model>_temperatures.csv. Raises ValueError if the file is not a setupThermal model or there is no
     result yet."""
@@ -531,12 +612,12 @@ def temperatures_from_tsimcfg(tsimcfg_path):
         (os.path.dirname(gds) if gds else folder)
     run_path = os.path.join(sim_path, "elmer_model", basename + "_data")
     thermal_map = read_thermal_map(os.path.splitext(gds)[0] + "_thermalmap.json") if gds else None
-    rows, t_ref = device_temperatures(run_path, config.get("thermal", []), thermal_map)
+    rows, t_ref, messages = device_results(run_path, config.get("thermal", []), thermal_map)
     if not rows:
         raise ValueError(f"no thermal result with heat sources in {run_path}: has the simulation run?")
     csv_path = os.path.join(sim_path, basename + "_temperatures.csv")
-    write_temperatures_csv(csv_path, rows, t_ref)
-    return rows, t_ref, csv_path
+    write_temperatures_csv(csv_path, rows, t_ref, messages)
+    return rows, t_ref, csv_path, messages
 
 
 def main(argv=None):
@@ -555,11 +636,13 @@ def main(argv=None):
     add_version_argument(parser)
     args = parser.parse_args(argv)
     try:
-        rows, t_ref, csv_path = temperatures_from_tsimcfg(args.tsimcfg)
+        rows, t_ref, csv_path, messages = temperatures_from_tsimcfg(args.tsimcfg)
     except ValueError as e:
         print(f"ERROR: {e}", file=sys.stderr)
         return 1
     print("\n".join(format_temperature_table(rows)))
+    for line in messages:
+        print(line)
     print(f"\nwritten: {csv_path}")
     return 0
 

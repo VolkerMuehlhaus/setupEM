@@ -47,6 +47,13 @@ try:
     from gds2palace import util_thermal_map as thermal_map   # powers through a thermal export's map (Load powers)
 except ImportError:     # an older gds2palace
     thermal_map = None
+try:
+    from gds2palace import util_thermal_devices as thermal_devices   # coarse device models (device_heat_sources)
+except ImportError:     # an older gds2palace
+    thermal_devices = None
+COARSE_DEVICE_MODELS = thermal_map is not None and thermal_devices is not None and \
+    hasattr(thermal_devices, "plan_sources")
+COARSE_MESH_SIZE = 2.0      # µm: the largest mesh size at a footprint that the device data cover (mesh_factor max_h_um)
 
 # shared building blocks used by both setupEM.py and setupThermal.py
 # __package__ is None/"" when this file is run directly (e.g. `python setupThermal.py`)
@@ -63,7 +70,7 @@ if __package__ in (None, ""):
         protected_script_message,
     )
     from thermal_results import build_thermal_summary, format_source_table, find_thermal_paraview_file, \
-        device_temperatures, format_temperature_table, read_thermal_map, write_temperatures_csv
+        device_results, format_temperature_table, read_thermal_map, write_temperatures_csv
     from script_model import ScriptModel
     from cli_common import add_version_argument, start_file_errors
     from script_writer import thermal_script_text, THERMAL_HEAT_FLUX_OUTPUT
@@ -79,7 +86,7 @@ else:
         protected_script_message,
     )
     from .thermal_results import build_thermal_summary, format_source_table, find_thermal_paraview_file, \
-        device_temperatures, format_temperature_table, read_thermal_map, write_temperatures_csv
+        device_results, format_temperature_table, read_thermal_map, write_temperatures_csv
     from .script_model import ScriptModel
     from .cli_common import add_version_argument, start_file_errors
     from .script_writer import thermal_script_text, THERMAL_HEAT_FLUX_OUTPUT
@@ -729,6 +736,33 @@ class MeshTab(QWidget):
         # source_<GDS layer> or a metal layer), edited via the "Advanced..." dialog
         self._refined_cellsize_override = []
 
+        # settings['device_heat_sources']: only shown when the installed gds2palace knows it. 'coarse' is offered
+        # when the layout's thermal map has footprints and gds2palace has device data for its technology.
+        self.device_mode_layout = QHBoxLayout()
+        self.device_mode_label = QLabel("Device heat sources")
+        self.device_mode_label.setFixedWidth(label_width)
+        self.device_mode_layout.addWidget(self.device_mode_label)
+        self.device_mode_box = QComboBox()
+        self.device_mode_box.setFixedWidth(edit_width)
+        self.device_mode_box.setStyleSheet(COMBO_STYLE_OPTIONAL)
+        self.device_mode_box.addItems(["detailed", "coarse"])
+        self.device_mode_box.setToolTip(
+            "detailed: each device's own heat shapes. They need a mesh fine enough for them: check with a run at a\n"
+            "finer mesh. For single devices and cells.\n"
+            "coarse: each transistor of the thermal export as one rectangle, its footprint, and the device\n"
+            "temperature from a correction in the results. Mesh size at heat sources up to 2 µm. For whole chips.\n"
+            "Resistors stay detailed; heated ones get a finer mesh: an eighth of their width (Advanced...).\n"
+            "Needs the thermal map of the KLayout thermal export with footprints, and device data for its technology.")
+        self.device_mode_box.activated.connect(self._device_mode_chosen)    # the user's choice, not load_values
+        self.device_mode_layout.addWidget(self.device_mode_box)
+        self.device_mode_note = QLabel("")
+        self.device_mode_note.setStyleSheet("color: gray")
+        self.device_mode_layout.addWidget(self.device_mode_note)
+        self.device_mode_layout.addStretch()
+        self.mesh_layout.addLayout(self.device_mode_layout)
+        for widget in (self.device_mode_label, self.device_mode_box, self.device_mode_note):
+            widget.setVisible(COARSE_DEVICE_MODELS)
+
         self.cells_maxsize_layout = QHBoxLayout()
         self.label6 = QLabel("Mesh cell maximum size")
         self.label6.setFixedWidth(label_width)
@@ -853,6 +887,8 @@ class MeshTab(QWidget):
             saved_values["heat_flux_output"] = True
         else:
             saved_values.pop("heat_flux_output", None)
+        if COARSE_DEVICE_MODELS:
+            saved_values["device_heat_sources"] = self.device_mode_box.currentText()
 
         # all saved
         return True
@@ -873,6 +909,95 @@ class MeshTab(QWidget):
         else:
             self.solver_box.setCurrentIndex(1)
         self.heat_flux_checkbox.setChecked(bool(saved_values.get("heat_flux_output", False)))
+        # older settings files without it are detailed
+        mode = saved_values.get("device_heat_sources", "detailed")
+        self.device_mode_box.setCurrentIndex(1 if mode == "coarse" else 0)
+        self._update_device_mode_choice()
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        self._update_device_mode_choice()     # the layout file may have changed since
+
+    def _coarse_unavailable(self):
+        """Why 'coarse' can't be offered for the current layout, or None."""
+        thermal_tab = getattr(self.MainWindow, "thermal_tab", None)
+        path = thermal_tab._thermal_map_path() if thermal_tab is not None else None
+        if not path or not os.path.isfile(path):
+            return "coarse needs the thermal map of the KLayout thermal export"
+        try:
+            tmap = thermal_map.read_thermal_map(path)
+        except ValueError:
+            return "the thermal map can't be read"
+        if not any(isinstance(source.get("footprint"), dict) for source in tmap["sources"]):
+            return "the thermal map has no footprints: export again with a newer KLayout EM Export"
+        try:
+            data = thermal_devices.read_device_data(tmap.get("technology"))
+        except ValueError:
+            data = None
+        if data is None:
+            return f"no device data for technology {tmap.get('technology')}"
+        return None
+
+    def _update_device_mode_choice(self):
+        """Offer 'coarse' only where it can be used; a model that already has it keeps it (gds2palace names the
+        problem when it builds the model)."""
+        if not COARSE_DEVICE_MODELS:
+            return
+        reason = self._coarse_unavailable()
+        self.device_mode_box.model().item(1).setEnabled(reason is None or self.device_mode_box.currentIndex() == 1)
+        self.device_mode_note.setText(reason or "")
+
+    def _device_mode_chosen(self, index):
+        """Switching to coarse proposes 2 µm at the heat sources, the largest mesh size of the device data, and a
+        finer mesh at each resistor that stays detailed (_refine_detailed_sources)."""
+        if self.device_mode_box.itemText(index) != "coarse":
+            return
+        try:
+            size = float(self.refinement_edit.text())
+        except ValueError:
+            size = None
+        notes = []
+        if size is None or size > COARSE_MESH_SIZE:
+            size = COARSE_MESH_SIZE
+            self.refinement_edit.setText(f"{COARSE_MESH_SIZE:g}")
+            notes.append(f"mesh size at heat sources set to {COARSE_MESH_SIZE:g} µm")
+        refined = self._refine_detailed_sources(size)
+        if refined:
+            notes.append(f"finer mesh at {refined} resistor{'s' if refined > 1 else ''} (Advanced...)")
+        if notes:
+            self.device_mode_note.setText("; ".join(notes))
+
+    def _refine_detailed_sources(self, size):
+        """A resistor keeps its own heat shape in a coarse model, so its temperature needs a mesh finer than its
+        width. Puts the device data's mesh size (gds2palace detailed_mesh_sizes: its width times a measured fraction)
+        for every such heat source of the model with power into the per-source mesh sizes, where it is below size and
+        the user has no value for that source yet. An unheated resistor needs no finer mesh: its temperature is the
+        chip's around it. Returns how many were added."""
+        if not hasattr(thermal_devices, "detailed_mesh_sizes"):
+            return 0
+        thermal_tab = getattr(self.MainWindow, "thermal_tab", None)
+        path = thermal_tab._thermal_map_path() if thermal_tab is not None else None
+        gdsfile = self.MainWindow.file_tab.gds_file_edit.text()
+        if not path or not os.path.isfile(path) or not os.path.isfile(gdsfile):
+            return 0
+        model_sources = {o.source_layernum for o in thermal_objects.objects
+                         if isinstance(o, simulation_setup.heatsource) and o.power > 0}
+        try:
+            tmap = thermal_map.read_thermal_map(path)
+            data = thermal_devices.read_device_data(tmap.get("technology"))
+            layers = [s.get("layer") for s in tmap["sources"] if s.get("layer") in model_sources]
+            widths = thermal_devices.heat_shape_widths(gdsfile, layers,
+                                                       self.MainWindow.file_tab.cellname_box.currentText() or None)
+            sizes = thermal_devices.detailed_mesh_sizes(data, tmap, widths)
+        except (OSError, ValueError, KeyError, RuntimeError):
+            return 0
+        have = {name for name, _ in self._refined_cellsize_override}
+        added = [[f"source_{layer}", h] for layer, h in sorted(sizes.items())
+                 if layer in model_sources and f"source_{layer}" not in have and h < size]
+        if added:
+            self._refined_cellsize_override = self._refined_cellsize_override + added
+            self._update_refined_override_button_label()
+        return len(added)
 
 
     def _update_margin_override_button_label(self):
@@ -969,7 +1094,8 @@ class CreateModelTab(CreateModelTabBase):
                     "temp": getattr(o, "temp", None)} for o in thermal_objects.objects]
         map_path = self.MainWindow.thermal_tab._thermal_map_path()
         try:
-            rows, t_ref = device_temperatures(run_path, thermal, read_thermal_map(map_path) if map_path else None)
+            rows, t_ref, messages = device_results(run_path, thermal,
+                                                   read_thermal_map(map_path) if map_path else None)
         except Exception as e:      # an unreadable result must not hide the summary above
             self.log_area.appendPlainText(f"Temperature per heat source not available: {e}\n")
             return
@@ -978,9 +1104,12 @@ class CreateModelTab(CreateModelTabBase):
         lines = ["=== Temperature per heat source ==="] + format_temperature_table(rows)
         if t_ref is not None:
             lines.append(f"T mean: average over the heat source, T max: its hottest point; dT relative to {t_ref:g} K")
+        if any(row.get("method") == "coarse" for row in rows):
+            lines.append("Device T: the footprint's temperature plus the device correction")
+        lines.extend(messages)
         csv_path = os.path.join(self.MainWindow.saved_values["sim_path"], self.run_basename() + "_temperatures.csv")
         try:
-            write_temperatures_csv(csv_path, rows, t_ref)
+            write_temperatures_csv(csv_path, rows, t_ref, messages)
             lines.append(f"Written to {csv_path}")
         except OSError as e:
             lines.append(f"Could not write {csv_path}: {e}")

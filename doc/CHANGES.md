@@ -2,6 +2,7 @@
 
 The main new features of the last months, with the version that brought them:
 
+- **setupThermal: coarse device models**: a whole chip meshed coarsely, with the temperature of each transistor (0.23.0)
 - **Result Viewer: feed lines at port walls**: line impedance, effective permittivity and loss from the port calibration (0.22.0)
 - **Stackup Editor: overlapping materials (Priority), thermal conductivity lateral and vertical, limits for stackup variables, datatype per layer** (0.21.0)
 - **setupThermal: heat flux, temperature gradient and heat flow per boundary** (0.20.0)
@@ -12,11 +13,28 @@ The main new features of the last months, with the version that brought them:
 
 Each dated section below lists the new features first, then changed behaviour, then fixes.
 
-# What's New - December 8, 2026 (not released yet)
+# What's New - December 10, 2026 (setupEM 0.23.0)
+
+Needs gds2palace 0.14.0 or newer.
+
+## New
+
+**setupThermal: coarse device models.** The new choice **Device heat sources** on the Mesh tab: **coarse** replaces each transistor of a KLayout thermal export by its footprint, so that a whole chip can be meshed coarsely, and the device table adds the device temperature from a correction (needs gds2palace 0.14.0). Resistors stay detailed, and heated ones get a finer mesh of their own (an eighth of their width, under **Advanced...**). See "[Mesh tab (setupThermal)](setupEM_userguide.md#mesh-tab-setupthermal)" in the User's Guide.
 
 ## Changed
 
+**Bundled IHP stackups:** the thermal-only layer `EMITTER_CONTACT` (GDS 322) is gone from the SG13G2 stackups. It was a copy of `Cont`; the KLayout plug-in's thermal export (0.7.0 and newer) draws an npn13G2's emitter windows on `Cont` instead, and the thermal model is the same. A thermal export made before has its emitter windows on GDS 322: export it again, or keep the stackup it was made with. gds2palace warns when a model's stackup doesn't have the layer of the emitter windows.
+
+**Stackup preview: labels keep clear of vias.** A via box that passes a row of layers no longer covers their labels: the label moves next to the box, or is shortened (first the layer number, then the name). A via's own label stays inside its box where it would run into another label. What is cut is in the tooltip. A drawn dielectric with the same height range as a metal (field oxide at the level of Activ) is shown beside that metal in its row, not as a box on top of it. This tidies the zone between Metal1 and Activ, where contacts pass the resistor sheets and the thermal layers.
+
+**Field viewer: shorter layer list.** In the right-click list of the Z clip slider, bodies at the same height now share one entry: the parts of a layer with different via fill factors (Via1_x1.00, Via1_x0.44, ...) appear once as Via1, and the heat sources are counted per device type, e.g. "Activ + heat sources: 24 × npn13G2". A whole chip's list gets much shorter (89 entries to 23 in a test chip).
+
 **Stackup preview: more decimals.** Permittivity is shown with up to 2 decimals (3.95 instead of 4.0), the conductivity of a dielectric with up to 3 decimals (0.025 for high-resistivity silicon instead of 0.0), thicknesses and distances between layers with up to 4 decimals (0.6763µm instead of 0.676µm), without trailing zeros. The labels left of the metals have more room, so they are no longer cut off.
+
+## Fixes
+
+**Temperature per device with several Elmer processes.** The device table read the temperatures from one result file, which with several processes held only part of the model. With a gds2palace that writes `thermal_sources.dat`, they now come from that file, for the whole model.
+
 
 # What's New - December 7, 2026 (setupEM 0.22.1)
 
