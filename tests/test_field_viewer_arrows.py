@@ -110,3 +110,21 @@ def test_window_draws_every_mode(window):
         window.plotter.remove_actor(actor, render=False)
     window.show_vectors_cb.setChecked(False)
     assert not combo.isEnabled() and combo.currentData() == ARROW_LENGTH_MODES[-1][0]   # selection kept
+
+
+def test_color_scheme_menu(window):
+    from PySide6.QtWidgets import QMenu
+    default = window._current_cmap
+    assert window._cmap() == default
+    submenu = window._add_color_scheme_menu(QMenu(window))
+    actions = submenu.actions()
+    assert [a.text() for a in actions] == ["Default"] + list(field_viewer.COLOR_SCHEMES.values())
+    assert [a.isChecked() for a in actions] == [True, False, False]
+    actions[2].trigger()                                 # Hot
+    assert window._cmap() == "hot" and window._current_cmap == default
+    window.array_combo.setCurrentText("E_magnitude")     # the scheme stays when the field changes
+    assert window._cmap() == "hot"
+    checked = [a.isChecked() for a in window._add_color_scheme_menu(QMenu(window)).actions()]
+    assert checked == [False, False, True]
+    window._set_color_scheme(None)
+    assert window._cmap() == window._current_cmap

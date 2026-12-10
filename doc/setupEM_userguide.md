@@ -323,6 +323,8 @@ The smallest drawn arrow is 15 % of the longest in every mode except Fixed.
 
 **Keys** (click the 3D view first): R / F / Home reset camera, I isometric, X / Y / Z axis views (Shift: negative side), + / − zoom, arrow keys pan, O parallel projection, M find max., A arrows, P probe, PgUp / PgDn move the clip plane, Ctrl+C copy the view. Right-click opens the context menu; right-drag zooms.
 
+**Color scheme:** right-click the 3D view and choose Color Scheme: the default of the field, Plasma (blue to yellow) or Hot (black, red, yellow, white). The choice stays for all fields until the viewer is closed.
+
 Choose Built-in or ParaView as the default viewer in Preferences > Viewer. If ParaView is selected but not found on your system, setupEM falls back to the built-in viewer automatically.
 
 The built-in viewer also runs on its own, without setupEM: `fieldViewer <result file>` (installed with setupEM; `--help` lists the options, `--screenshot out.png` writes a picture without opening a window).

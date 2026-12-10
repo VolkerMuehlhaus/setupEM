@@ -13,6 +13,13 @@ The main new features of the last months, with the version that brought them:
 
 Each dated section below lists the new features first, then changed behaviour, then fixes.
 
+# What's New - after December 10, 2026 (not released yet)
+
+## New
+
+**Field viewer: color schemes.** Right-click the 3D view, **Color Scheme**: besides the default of each field, Plasma (blue to yellow) and Hot (black, red, yellow, white), e.g. for temperature plots. From the command line: `--color-scheme plasma` or `hot`.
+
+
 # What's New - December 10, 2026 (setupEM 0.23.0)
 
 Needs gds2palace 0.14.0 or newer.
