@@ -20,6 +20,10 @@ Each dated section below lists the new features first, then changed behaviour, t
 **Field viewer: color schemes.** Right-click the 3D view, **Color Scheme**: besides the default of each field, Plasma (blue to yellow) and Hot (black, red, yellow, white), e.g. for temperature plots. From the command line: `--color-scheme plasma` or `hot`.
 
 
+## Fixes
+
+**Stackup preview: metal at the edge of a dielectric.** A metal that ends at the top of its dielectric is drawn up to that edge. In flip-chip stackups it could stick out into the next dielectric, with a red "-0µm" label. Metal on top of the uppermost dielectric or below the lowest one (circuit board, backside metal) now has its own place outside; the one below was missing before.
+
 # What's New - December 10, 2026 (setupEM 0.23.0)
 
 Needs gds2palace 0.14.0 or newer.
