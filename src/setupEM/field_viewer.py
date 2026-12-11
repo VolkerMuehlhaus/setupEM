@@ -147,6 +147,9 @@ _TEMP_UNITS = (("K", "K"), ("°C", "C"), ("ΔT to model min.", "dT"))
 # Marker dots: a dark ring around a bright dot, drawn over the model.
 _MARKER_DOT_STYLE = ((13, (0.0, 0.0, 0.0)), (9, (1.0, 0.0, 1.0)))
 
+# Color schemes of the 3D view's right-click menu, besides the default of each field (matplotlib name: menu text).
+COLOR_SCHEMES = {"plasma": "Plasma (blue to yellow)", "hot": "Hot (black, red, yellow, white)"}
+
 # Sources this viewer knows a tailored default array/colormap for. Anything else
 # (not currently reachable from the app, but kept open for standalone use) falls
 # back to the generic "first available array" behavior in _pick_default_array().
@@ -965,6 +968,9 @@ class FieldViewerWindow(QDialog):
         self._preferred_array = None
         self._preferred_log = None
         self._preferred_cmap = None
+        # Color scheme the user picked in the 3D view's right-click menu (a key of COLOR_SCHEMES), None: the
+        # default of the field shown. Kept for all fields until the user picks another.
+        self._color_scheme = None
 
         # Colors for mesh edges / vector arrows / scalar-bar (legend) text,
         # each changeable via a small swatch button next to its checkbox in
@@ -1450,6 +1456,25 @@ class FieldViewerWindow(QDialog):
     def _copy_view(self):
         QApplication.clipboard().setPixmap(self.plotter.grab())
 
+    def _cmap(self):
+        """The colormap to draw with: the user's color scheme, else the default of the field shown."""
+        return self._color_scheme or self._current_cmap
+
+    def _set_color_scheme(self, scheme):
+        """scheme: a key of COLOR_SCHEMES, or None for the default of the field shown."""
+        self._color_scheme = scheme
+        self._redraw()
+
+    def _add_color_scheme_menu(self, menu):
+        """Submenu Color Scheme of the 3D view's right-click menu, the current one ticked."""
+        submenu = menu.addMenu("Color Scheme")
+        for scheme, label in [(None, "Default")] + list(COLOR_SCHEMES.items()):
+            action = submenu.addAction(label)
+            action.setCheckable(True)
+            action.setChecked(scheme == self._color_scheme)
+            action.triggered.connect(lambda _checked=False, s=scheme: self._set_color_scheme(s))
+        return submenu
+
     def _show_plotter_context_menu(self, pos):
         """Right-click menu of the 3D view: marker actions (where they apply)
         plus a discoverable equivalent of the Ctrl+C shortcut."""
@@ -1477,6 +1502,8 @@ class FieldViewerWindow(QDialog):
         if self._markers:
             menu.addAction("Clear Markers", self._clear_markers)
         menu.addSeparator()
+        if has_field:
+            self._add_color_scheme_menu(menu)
         menu.addAction("Copy to Clipboard", self._copy_view)
         menu.setToolTipsVisible(True)
         menu.exec(self.plotter.mapToGlobal(pos))
@@ -2671,7 +2698,7 @@ class FieldViewerWindow(QDialog):
         if mode == "scaled":
             lo, hi = clim if clim is not None else (float(magnitudes.min()), float(magnitudes.max()))
             return self.plotter.add_mesh(
-                glyphs, scalars="value", cmap=self._current_cmap, clim=(lo, hi),
+                glyphs, scalars="value", cmap=self._cmap(), clim=(lo, hi),
                 log_scale=use_log, show_scalar_bar=False, reset_camera=False)
         return self.plotter.add_mesh(glyphs, color=self._arrow_color, reset_camera=False)
 
@@ -2900,7 +2927,7 @@ class FieldViewerWindow(QDialog):
             opacity = self.opacity_slider.value() / 100.0
             show_edges = self.show_edges_cb.isChecked()
             self._mesh_actor = self.plotter.add_mesh(
-                render_mesh, scalars=array_name, cmap=self._current_cmap,
+                render_mesh, scalars=array_name, cmap=self._cmap(),
                 show_edges=show_edges, edge_color=self._edge_color,
                 log_scale=use_log, clim=clim, opacity=opacity,
                 show_scalar_bar=self.show_legend_cb.isChecked(),
@@ -2976,6 +3003,8 @@ def main():
                               "thermal only). Ignored if --array is also given.")
     parser.add_argument("--array", help="exact point-data array name to color by "
                                          "(e.g. E_imag, U_e, B_imag) - overrides --field")
+    parser.add_argument("--color-scheme", choices=list(COLOR_SCHEMES),
+                        help="color scheme instead of the field's default")
     parser.add_argument("--log-scale", action="store_true",
                          help=f"use a log color scale, down to {_LOG_RANGE_DB_DEFAULT} dB below the "
                               "maximum unless --log-range-db is given")
@@ -3135,6 +3164,8 @@ def main():
         window._reset_clim_max()
         window._redraw()
 
+    if args.color_scheme is not None:
+        window._set_color_scheme(args.color_scheme)
     if args.opacity is not None:
         window.opacity_slider.setValue(round(args.opacity))
     if args.overlay_mesh:
