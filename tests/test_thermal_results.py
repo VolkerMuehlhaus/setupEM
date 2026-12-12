@@ -414,6 +414,45 @@ def test_setupthermal_writes_temperatures(tmp_path, monkeypatch):
     win.close()
 
 
+def test_show_results_of_an_existing_run(tmp_path, monkeypatch):
+    """Show results: the summary and the table of a run that is already on disk, without writing the CSV file;
+    without a run, one line that says so."""
+    setupthermal, win = _setupthermal_window(monkeypatch)
+    sim = tmp_path / "model"
+    run = sim / "elmer_model" / "cascode_thermal_data"
+    (tmp_path / "cascode_thermal_thermalmap.json").write_text(json.dumps(MAP))
+    win.file_tab.gds_file_edit.setText(str(tmp_path / "cascode_thermal.gds"))
+    win.saved_values["sim_path"] = str(sim)
+    win.saved_values["model_basename"] = "cascode_thermal"
+    monkeypatch.setattr(setupthermal.thermal_objects, "objects", [
+        setupthermal.simulation_setup.heatsource(power=0.1, source_layernum=205, target_layername="Activ"),
+        setupthermal.simulation_setup.constanttemp(temp=300.0, source_layernum=201, target_layername="BACKSIDEGND")])
+    tab = win.create_model_tab
+    csv_path = sim / "cascode_thermal_temperatures.csv"
+
+    tab.log_area.clear()
+    tab.results_btn.click()
+    log = tab.log_area.toPlainText()
+    assert "No thermal results found yet" in log and "Temperature per heat source" not in log
+
+    make_result(str(run))
+    with open(os.path.join(str(run), "thermal_results.dat"), "w") as f:
+        f.write("300.0 310.0\n")
+    tab.log_area.clear()
+    tab.results_btn.click()
+    log = tab.log_area.toPlainText()
+    assert "=== Thermal results ===" in log and "Temperature per heat source" in log and "Q1" in log
+    assert "Written to" not in log and not csv_path.exists()
+
+    csv_path.write_text("kept")
+    tab.log_area.clear()
+    tab.results_btn.click()
+    log = tab.log_area.toPlainText()
+    assert "As a file:" in log and "cascode_thermal_temperatures.csv" in log and "Written to" not in log
+    assert csv_path.read_text() == "kept"
+    _close(win)
+
+
 def test_field_choice_shows_units():
     """The field viewer's Field choice shows Elmer thermal arrays with their unit, but works with the plain names."""
     from PySide6.QtWidgets import QApplication
