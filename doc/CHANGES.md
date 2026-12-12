@@ -21,6 +21,8 @@ Each dated section below lists the new features first, then changed behaviour, t
 
 **setupThermal, Layout Preview: powers with a prefix.** The labels of the heat sources and the list of sources show the power as `5.95 mW` or `82.5 µW`, with three digits, instead of `0.00595186 W` or `8.25256e-05 W`.
 
+**Assemblies split at the bumps.** chiplet_xml_composer's **Split at the bumps** writes the chips of an assembly as pieces of one set: the interposer and each die, cut at half bump height, joined at the signal bumps. setupEM opens the set like a split region: one **Start Simulation** runs both pieces and joins their results. Each piece keeps its own stackup; the other settings are the same for both.
+
 **Field viewer: a detail in a screenshot.** From the command line, `--focus X Y Z` (µm) puts that point in the middle of the picture and `--zoom 3` magnifies three times, after the view is fitted to the model. Both only with `--screenshot`; in the window, zoom and move with the mouse.
 
 ## Fixes
