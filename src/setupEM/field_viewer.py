@@ -308,6 +308,19 @@ def arrow_lengths(magnitudes, mode, max_length, clim=None, use_log=False):
                                + (1.0 - _VECTOR_ARROW_MIN_LENGTH_RATIO) * normalized)
 
 
+def aim_camera(plotter, focus=None, zoom=None):
+    """Move the camera sideways so that focus (a point in the mesh's units) is in the middle of the picture, keeping
+    its direction, then magnify by zoom. For --screenshot, after the view is set and fitted."""
+    camera = plotter.camera
+    if focus is not None:
+        shift = np.asarray(focus, dtype=float) - np.array(camera.focal_point)
+        camera.focal_point = tuple(np.array(camera.focal_point) + shift)
+        camera.position = tuple(np.array(camera.position) + shift)
+    if zoom:
+        camera.zoom(zoom)
+    plotter.reset_camera_clipping_range()
+
+
 def _load_full_mesh(file_path, cycle_index=None):
     """Read file_path (.pvd/.pvtu/.vtu) into one pv.UnstructuredGrid/PolyData,
     plus which cycle (0-based) was used and how many cycles the file has.
@@ -3050,6 +3063,12 @@ def main():
     parser.add_argument("--screenshot",
                          help="render off-screen and save a PNG here instead of opening an "
                               "interactive window, then exit - works with no display")
+    parser.add_argument("--focus", type=float, nargs=3, metavar=("X", "Y", "Z"),
+                         help="with --screenshot: the point in the middle of the picture, in um "
+                              "(default: the middle of the model)")
+    parser.add_argument("--zoom", type=float,
+                         help="with --screenshot: magnify by this factor (2 = twice as large) after "
+                              "fitting the model, e.g. with --focus on a detail")
     add_version_argument(parser)
     args = parser.parse_args()
 
@@ -3068,6 +3087,10 @@ def main():
         parser.error("--log-range-db must be positive")
     if args.cycle is not None and args.cycle < 1:
         parser.error("--cycle must be a 1-based cycle number (>= 1)")
+    if (args.focus or args.zoom is not None) and not args.screenshot:
+        parser.error("--focus and --zoom are for --screenshot (in the window, zoom with the mouse)")
+    if args.zoom is not None and args.zoom <= 0:
+        parser.error("--zoom must be positive")
 
     file_paths = [args.file_path] if args.file_path else []
     if not file_paths and args.run_path:
@@ -3242,6 +3265,9 @@ def main():
                       "the screenshot may not reflect the requested clip position.",
                       file=sys.stderr)
                 break
+        if args.focus or args.zoom:
+            scale = _POSITION_SCALE_TO_UM.get(window.source, 1.0)
+            aim_camera(window.plotter, None if not args.focus else np.array(args.focus) / scale, args.zoom)
         window.plotter.screenshot(args.screenshot)
         print(f"Saved screenshot to {args.screenshot}")
         close_and_exit(0)

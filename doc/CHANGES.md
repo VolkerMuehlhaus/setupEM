@@ -21,6 +21,12 @@ Each dated section below lists the new features first, then changed behaviour, t
 
 **setupThermal, Layout Preview: powers with a prefix.** The labels of the heat sources and the list of sources show the power as `5.95 mW` or `82.5 µW`, with three digits, instead of `0.00595186 W` or `8.25256e-05 W`.
 
+**Field viewer: a detail in a screenshot.** From the command line, `--focus X Y Z` (µm) puts that point in the middle of the picture and `--zoom 3` magnifies three times, after the view is fitted to the model. Both only with `--screenshot`; in the window, zoom and move with the mouse.
+
+## Fixes
+
+**setupThermal: a thermal map it cannot read.** The heat sources lost their device names without a word when gds2palace refused the thermal map, e.g. the merged map of an assembly of dies from chiplet_xml_composer, which needs a newer gds2palace. The status bar now says why.
+
 # What's New - December 11, 2026 (setupEM 0.24.0)
 
 ## New

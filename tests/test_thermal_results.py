@@ -537,3 +537,18 @@ def test_layer_menu_joins_bodies_at_one_level(tmp_path):
         {"body": "source_210", "target_layer": "Metal1", "pcell": None}]}), encoding="utf-8")
     assert thermal_results.read_source_devices(str(run)) == {"source_203": ("npn13G2", "Activ"),
                                                              "source_210": ("", "Metal1")}
+
+
+def test_a_thermal_map_that_gds2palace_refuses_is_named(tmp_path):
+    """A map of a newer format (e.g. that of an assembly of dies for an older gds2palace): no device names, and
+    setupThermal says why instead of leaving them out without a word."""
+    path = tmp_path / "chip_thermalmap.json"
+    path.write_text(json.dumps({"format": 1, "sources": [{"layer": 202, "device": "npn13G2@0,0"}]}), encoding="utf-8")
+    assert thermal_results.thermal_map_problem(str(path)) is None
+    assert thermal_results.thermal_map_problem(str(tmp_path / "missing.json")) is None
+    path.write_text(json.dumps({"format": 99, "sources": []}), encoding="utf-8")
+    assert thermal_results.read_thermal_map(str(path)) is None
+    problem = thermal_results.thermal_map_problem(str(path))
+    assert "format 99" in problem and "update gds2palace" in problem and str(tmp_path) not in problem
+    path.write_text("not json", encoding="utf-8")
+    assert "chip_thermalmap.json" in thermal_results.thermal_map_problem(str(path))

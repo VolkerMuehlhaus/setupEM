@@ -61,9 +61,12 @@ def test_nothing_to_draw():
 
 # ---------------------------------------------------------------- command line
 
-@pytest.mark.parametrize("extra", [["--arrow-length", "bogus"],
-                                    ["--arrows", "--arrows-scaled", "--arrow-length", "log2"]])
-def test_command_line_errors_before_qt(monkeypatch, capsys, tmp_path, extra):
+@pytest.mark.parametrize("extra, word", [(["--arrow-length", "bogus"], "--arrow"),
+                                         (["--arrows", "--arrows-scaled", "--arrow-length", "log2"], "--arrow"),
+                                         (["--focus", "1", "2", "3"], "--screenshot"),
+                                         (["--zoom", "2"], "--screenshot"),
+                                         (["--zoom", "0", "--screenshot", "x.png"], "positive")])
+def test_command_line_errors_before_qt(monkeypatch, capsys, tmp_path, extra, word):
     field = tmp_path / "fields.vtu"
     field.write_text("")
     monkeypatch.setattr(field_viewer, "QApplication", lambda *a: pytest.fail("Qt started"))
@@ -71,7 +74,23 @@ def test_command_line_errors_before_qt(monkeypatch, capsys, tmp_path, extra):
     with pytest.raises(SystemExit) as exit_info:
         field_viewer.main()
     assert exit_info.value.code == 2
-    assert "--arrow" in capsys.readouterr().err
+    assert word in capsys.readouterr().err
+
+
+def test_aim_camera_centres_the_focus_and_zooms():
+    import pyvista as pv
+    plotter = pv.Plotter(off_screen=True)
+    plotter.add_mesh(pv.Box(bounds=(0, 10, 0, 4, 0, 2)))
+    plotter.view_xz()
+    camera = plotter.camera
+    direction = np.array(camera.position) - np.array(camera.focal_point)
+    angle = camera.view_angle if not camera.parallel_projection else camera.parallel_scale
+    field_viewer.aim_camera(plotter, focus=(8.0, 2.0, 1.5), zoom=4)
+    assert np.allclose(camera.focal_point, (8.0, 2.0, 1.5))
+    assert np.allclose(np.array(camera.position) - np.array(camera.focal_point), direction)     # same direction
+    now = camera.view_angle if not camera.parallel_projection else camera.parallel_scale
+    assert now == pytest.approx(angle / 4, rel=0.05)
+    plotter.close()
 
 
 # ---------------------------------------------------------------- the window, off-screen

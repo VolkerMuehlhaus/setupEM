@@ -70,7 +70,8 @@ if __package__ in (None, ""):
         protected_script_message,
     )
     from thermal_results import build_thermal_summary, format_source_table, find_thermal_paraview_file, \
-        device_results, format_temperature_table, read_thermal_map, write_temperatures_csv, read_minmax_temperature
+        device_results, format_temperature_table, read_thermal_map, write_temperatures_csv, read_minmax_temperature, \
+        thermal_map_problem
     from script_model import ScriptModel
     from cli_common import add_version_argument, start_file_errors
     from script_writer import thermal_script_text, THERMAL_HEAT_FLUX_OUTPUT
@@ -86,7 +87,8 @@ else:
         protected_script_message,
     )
     from .thermal_results import build_thermal_summary, format_source_table, find_thermal_paraview_file, \
-        device_results, format_temperature_table, read_thermal_map, write_temperatures_csv, read_minmax_temperature
+        device_results, format_temperature_table, read_thermal_map, write_temperatures_csv, read_minmax_temperature, \
+        thermal_map_problem
     from .script_model import ScriptModel
     from .cli_common import add_version_argument, start_file_errors
     from .script_writer import thermal_script_text, THERMAL_HEAT_FLUX_OUTPUT
@@ -487,8 +489,11 @@ class PortsTab(QWidget):
         if thermal_map is not None and path is not None and os.path.isfile(path):
             try:
                 tmap = thermal_map.read_thermal_map(path)
-            except ValueError:
+            except ValueError as e:
                 tmap = {"sources": []}
+                # without a word, the device names would just be missing (e.g. a map of an assembly of dies, which
+                # needs a newer gds2palace)
+                self.MainWindow.statusBar().showMessage(f"No device names: {thermal_map_problem(path) or e}", 15000)
             labels = {s["layer"]: (s.get("instance") or s.get("device", "")) +
                       (f" ({s['pcell']})" if s.get("pcell") else "") for s in tmap["sources"] if "layer" in s}
             if tmap.get("outline_layer") is not None:
@@ -1110,6 +1115,9 @@ class CreateModelTab(CreateModelTabBase):
         thermal = [{"type": o.type, "source_layernum": o.source_layernum, "power": getattr(o, "power", None),
                     "temp": getattr(o, "temp", None)} for o in thermal_objects.objects]
         map_path = self.MainWindow.thermal_tab._thermal_map_path()
+        problem = thermal_map_problem(map_path)
+        if problem:
+            self.log_area.appendPlainText(f"Thermal map not used, the table has no device names: {problem}\n")
         try:
             rows, t_ref, messages = device_results(run_path, thermal,
                                                    read_thermal_map(map_path) if map_path else None)
