@@ -19,6 +19,8 @@ Each dated section below lists the new features first, then changed behaviour, t
 
 **setupThermal: Show results.** A model that was simulated earlier opens with an empty log. The new **Show results** button on the Create Model tab writes the results summary and the temperature per heat source of the last run into the log again. It reads the result files only and leaves `<model>_temperatures.csv` as it is.
 
+**setupThermal, Layout Preview: powers with a prefix.** The labels of the heat sources and the list of sources show the power as `5.95 mW` or `82.5 µW`, with three digits, instead of `0.00595186 W` or `8.25256e-05 W`.
+
 # What's New - December 11, 2026 (setupEM 0.24.0)
 
 ## New
