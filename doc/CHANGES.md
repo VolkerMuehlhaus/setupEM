@@ -16,6 +16,8 @@ Each dated section below lists the new features first, then changed behaviour, t
 
 # What's New - December 13, 2026 (setupEM 0.25.0)
 
+Needs gds2palace 0.16.0 or newer (for the thermal map of an assembly of dies).
+
 ## New
 
 **setupThermal: Show results.** A model that was simulated earlier opens with an empty log. The new **Show results** button on the Create Model tab writes the results summary and the temperature per heat source of the last run into the log again. It reads the result files only and leaves `<model>_temperatures.csv` as it is.
