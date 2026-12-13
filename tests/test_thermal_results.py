@@ -414,6 +414,45 @@ def test_setupthermal_writes_temperatures(tmp_path, monkeypatch):
     win.close()
 
 
+def test_show_results_of_an_existing_run(tmp_path, monkeypatch):
+    """Show results: the summary and the table of a run that is already on disk, without writing the CSV file;
+    without a run, one line that says so."""
+    setupthermal, win = _setupthermal_window(monkeypatch)
+    sim = tmp_path / "model"
+    run = sim / "elmer_model" / "cascode_thermal_data"
+    (tmp_path / "cascode_thermal_thermalmap.json").write_text(json.dumps(MAP))
+    win.file_tab.gds_file_edit.setText(str(tmp_path / "cascode_thermal.gds"))
+    win.saved_values["sim_path"] = str(sim)
+    win.saved_values["model_basename"] = "cascode_thermal"
+    monkeypatch.setattr(setupthermal.thermal_objects, "objects", [
+        setupthermal.simulation_setup.heatsource(power=0.1, source_layernum=205, target_layername="Activ"),
+        setupthermal.simulation_setup.constanttemp(temp=300.0, source_layernum=201, target_layername="BACKSIDEGND")])
+    tab = win.create_model_tab
+    csv_path = sim / "cascode_thermal_temperatures.csv"
+
+    tab.log_area.clear()
+    tab.results_btn.click()
+    log = tab.log_area.toPlainText()
+    assert "No thermal results found yet" in log and "Temperature per heat source" not in log
+
+    make_result(str(run))
+    with open(os.path.join(str(run), "thermal_results.dat"), "w") as f:
+        f.write("300.0 310.0\n")
+    tab.log_area.clear()
+    tab.results_btn.click()
+    log = tab.log_area.toPlainText()
+    assert "=== Thermal results ===" in log and "Temperature per heat source" in log and "Q1" in log
+    assert "Written to" not in log and not csv_path.exists()
+
+    csv_path.write_text("kept")
+    tab.log_area.clear()
+    tab.results_btn.click()
+    log = tab.log_area.toPlainText()
+    assert "As a file:" in log and "cascode_thermal_temperatures.csv" in log and "Written to" not in log
+    assert csv_path.read_text() == "kept"
+    _close(win)
+
+
 def test_field_choice_shows_units():
     """The field viewer's Field choice shows Elmer thermal arrays with their unit, but works with the plain names."""
     from PySide6.QtWidgets import QApplication
@@ -498,3 +537,18 @@ def test_layer_menu_joins_bodies_at_one_level(tmp_path):
         {"body": "source_210", "target_layer": "Metal1", "pcell": None}]}), encoding="utf-8")
     assert thermal_results.read_source_devices(str(run)) == {"source_203": ("npn13G2", "Activ"),
                                                              "source_210": ("", "Metal1")}
+
+
+def test_a_thermal_map_that_gds2palace_refuses_is_named(tmp_path):
+    """A map of a newer format (e.g. that of an assembly of dies for an older gds2palace): no device names, and
+    setupThermal says why instead of leaving them out without a word."""
+    path = tmp_path / "chip_thermalmap.json"
+    path.write_text(json.dumps({"format": 1, "sources": [{"layer": 202, "device": "npn13G2@0,0"}]}), encoding="utf-8")
+    assert thermal_results.thermal_map_problem(str(path)) is None
+    assert thermal_results.thermal_map_problem(str(tmp_path / "missing.json")) is None
+    path.write_text(json.dumps({"format": 99, "sources": []}), encoding="utf-8")
+    assert thermal_results.read_thermal_map(str(path)) is None
+    problem = thermal_results.thermal_map_problem(str(path))
+    assert "format 99" in problem and "update gds2palace" in problem and str(tmp_path) not in problem
+    path.write_text("not json", encoding="utf-8")
+    assert "chip_thermalmap.json" in thermal_results.thermal_map_problem(str(path))

@@ -15,6 +15,12 @@ boundaries). Two exceptions:
   difficult piece.
 Each piece's .simcfg (and its model script) gets the result of both, so that it is a complete model.
 
+A set of kind "stacked" (chiplet_xml_composer's Split at the bumps) has the chips of an assembly as its pieces, one
+above the other, cut at a PEC plane at half bump height, joined at the tube ports of the signal bumps. Its pieces have
+no box and no cuts; each has its own stackup (SubstrateFile is a piece's own). A port wall of the set is one for the
+piece with a port on that edge; for the other piece that side is open (ABC with the set's margin), since its layout
+ends elsewhere (a die is smaller than the interposer).
+
 Unchanged pieces are not simulated again: a piece's run key is a SHA-256 of what decides its result (the geometry
 fingerprint of the export, its settings, the gds2palace version and the version of combine_extend_snp.py), stored
 as piece.key in its model folder after a successful run. A piece whose key is unchanged and whose result is there
@@ -29,10 +35,10 @@ import shutil
 
 if __package__ in (None, ""):
     from config_update import is_absolute_path, join_path, same_path
-    from join_pieces import _model_place, joined_path, read_set, result_path
+    from join_pieces import _model_place, is_stacked, joined_path, read_set, result_path
 else:
     from .config_update import is_absolute_path, join_path, same_path
-    from .join_pieces import _model_place, joined_path, read_set, result_path
+    from .join_pieces import _model_place, is_stacked, joined_path, read_set, result_path
 
 FREQUENCY_KEYS = ("fstart", "fstop", "fstep", "fpoint", "fdump")
 # settings that don't change a piece's result (where it is, what it is called, how setupEM shows it)
@@ -165,16 +171,19 @@ class PieceSet:
         self.data, self.section = read_set(path) if data is None else (data, data["pieces"])
         self.dir = os.path.dirname(self.path)
         self.name = os.path.splitext(os.path.basename(self.path))[0]
+        self.stacked = is_stacked(self.section)
         self._record_wall_sides()
         self.path_messages = self._resolve_paths()
 
     # ---------- rows ----------
 
-    def _row(self, name, simcfg, box=None, fingerprint=None, ports=0, full=False):
+    def _row(self, name, simcfg, box=None, fingerprint=None, ports=0, full=False, text=""):
         data = _load(simcfg)
         sim_path, model = _model_place(simcfg, data, name)
         if box:
             label = f"{name}   x {box[0]:g}..{box[2]:g}, y {box[1]:g}..{box[3]:g} µm"
+        elif not full:
+            label = f"{name}   {text}" if text else name       # a piece of a stacked set: what the set says it is
         else:
             label = "full (check): the whole region as one model"
         if data.get(OWN_KEY):
@@ -188,7 +197,7 @@ class PieceSet:
         """Models list rows (setupEM's run records plus piece, simcfg, model_dir, fingerprint, ports, full): the
         pieces in their order, then the full check model if the export wrote one."""
         out = [self._row(p["name"], os.path.join(self.dir, p["simcfg"]), p.get("box"), p.get("fingerprint"),
-                         len(p.get("ports", {})))
+                         len(p.get("ports", {})), text=p.get("label", ""))
                for p in self.section["pieces"]]
         full = self.section.get("full")
         if full and os.path.isfile(os.path.join(self.dir, full)):
@@ -208,6 +217,11 @@ class PieceSet:
 
     def _entry(self, row):
         return next((p for p in self.section["pieces"] if p["name"] == row.get("piece")), None)
+
+    def piece_keys(self):
+        """The settings that are a piece's own: its layout, cell and folder, its box sides; in a stacked set also
+        its stackup."""
+        return PIECE_KEYS | {"SubstrateFile"} if self.stacked else PIECE_KEYS
 
     def _resolve_paths(self):
         """An export written on another machine (P:/... on Windows, /mnt/pub/... on Linux, another gds2palace
@@ -260,7 +274,13 @@ class PieceSet:
             if new:
                 values["GdsFile"] = new
                 changed = True
-            if set_values.get("SubstrateFile") and values.get("SubstrateFile") != set_values["SubstrateFile"] \
+            if self.stacked:
+                # each piece has its own stackup: found next to it, never the set's
+                new = find(values.get("SubstrateFile"), [folder, self.dir], True)
+                if new:
+                    values["SubstrateFile"] = new
+                    changed = True
+            elif set_values.get("SubstrateFile") and values.get("SubstrateFile") != set_values["SubstrateFile"] \
                     and not os.path.isfile(join_path(folder, values.get("SubstrateFile") or "")):
                 values["SubstrateFile"] = set_values["SubstrateFile"]
                 changed = True
@@ -299,7 +319,7 @@ class PieceSet:
     def _moved_walls(self, row):
         """{side: length} for row's stretches of a region port wall without a port of row, where the region moves
         that port wall outward by a length (port_wall_extension): the PEC wall of row goes with it."""
-        if row.get("full"):
+        if row.get("full") or self.stacked:
             return {}
         walls, cuts, region = self.wall_sides(row), self.cut_sides(row), self.region_sides()
         extension = self.data.get("saved_values", {}).get("port_wall_extension") or {}
@@ -338,7 +358,7 @@ class PieceSet:
     def shared(self):
         """The region's settings, the same for every piece (box sides and the piece's own keys left out). A relative
         stackup path is taken from the set's folder: a piece's file can be in another folder."""
-        values = {k: v for k, v in self.data.get("saved_values", {}).items() if k not in PIECE_KEYS}
+        values = {k: v for k, v in self.data.get("saved_values", {}).items() if k not in self.piece_keys()}
         stackup = values.get("SubstrateFile")
         if isinstance(stackup, str) and stackup and not is_absolute_path(stackup):
             values["SubstrateFile"] = os.path.normpath(
@@ -362,6 +382,8 @@ class PieceSet:
             if side in cuts:
                 out[side] = (f"cut to {cuts[side]}: port wall" if side in walls
                              else f"cut to {cuts[side]}: PEC (no line crosses it)")
+            elif region[side][0] == PORTWALL and side not in walls and self.stacked:
+                out[side] = f"open (ABC): the port wall at {side}, without a port of {row.get('piece')}"
             elif region[side][0] == PORTWALL and side not in walls:
                 out[side] = f"PEC: the region's port wall at {side}, without a port of {row.get('piece')}"
                 if side in moved:
@@ -378,7 +400,9 @@ class PieceSet:
         bc, margin, air = [], [], []
         for side in SIDES:
             b, m, a = region[side]
-            if side in cuts or (b == PORTWALL and side not in walls):
+            if self.stacked and b == PORTWALL and side not in walls:
+                b = "ABC"           # this chip's layout ends elsewhere: an open side, with the set's margin
+            elif side in cuts or (b == PORTWALL and side not in walls):
                 b, m, a = (PORTWALL if side in walls else "PEC"), (0.0 if m is not None else None), 0.0
             bc.append(b)
             if m is not None:
@@ -424,8 +448,17 @@ class PieceSet:
         own = bool(self.own(row))
         saved = self.data.setdefault("saved_values", {})
         changed = []
+        if self.stacked and values.get("SubstrateFile"):
+            # a piece's own stackup: into its .simcfg (write_pieces below keeps it, shared() leaves it out)
+            data = _load(row["simcfg"])
+            mine = data.get("saved_values", {})
+            if data and not same_path(mine.get("SubstrateFile") or "", values["SubstrateFile"],
+                                      os.path.dirname(row["simcfg"])):
+                mine["SubstrateFile"] = values["SubstrateFile"]
+                _write(row["simcfg"], data)
+                changed.append("SubstrateFile")
         for key, value in values.items():
-            if key in PIECE_KEYS or (own and key in MESH_KEYS):
+            if key in self.piece_keys() or (own and key in MESH_KEYS):
                 continue
             if key == "SubstrateFile" and isinstance(saved.get(key), str) and isinstance(value, str) \
                     and same_path(saved[key], value, self.dir):

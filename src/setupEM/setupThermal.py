@@ -70,7 +70,8 @@ if __package__ in (None, ""):
         protected_script_message,
     )
     from thermal_results import build_thermal_summary, format_source_table, find_thermal_paraview_file, \
-        device_results, format_temperature_table, read_thermal_map, write_temperatures_csv
+        device_results, format_temperature_table, read_thermal_map, write_temperatures_csv, read_minmax_temperature, \
+        thermal_map_problem
     from script_model import ScriptModel
     from cli_common import add_version_argument, start_file_errors
     from script_writer import thermal_script_text, THERMAL_HEAT_FLUX_OUTPUT
@@ -86,7 +87,8 @@ else:
         protected_script_message,
     )
     from .thermal_results import build_thermal_summary, format_source_table, find_thermal_paraview_file, \
-        device_results, format_temperature_table, read_thermal_map, write_temperatures_csv
+        device_results, format_temperature_table, read_thermal_map, write_temperatures_csv, read_minmax_temperature, \
+        thermal_map_problem
     from .script_model import ScriptModel
     from .cli_common import add_version_argument, start_file_errors
     from .script_writer import thermal_script_text, THERMAL_HEAT_FLUX_OUTPUT
@@ -487,8 +489,11 @@ class PortsTab(QWidget):
         if thermal_map is not None and path is not None and os.path.isfile(path):
             try:
                 tmap = thermal_map.read_thermal_map(path)
-            except ValueError:
+            except ValueError as e:
                 tmap = {"sources": []}
+                # without a word, the device names would just be missing (e.g. a map of an assembly of dies, which
+                # needs a newer gds2palace)
+                self.MainWindow.statusBar().showMessage(f"No device names: {thermal_map_problem(path) or e}", 15000)
             labels = {s["layer"]: (s.get("instance") or s.get("device", "")) +
                       (f" ({s['pcell']})" if s.get("pcell") else "") for s in tmap["sources"] if "layer" in s}
             if tmap.get("outline_layer") is not None:
@@ -1065,9 +1070,24 @@ class CreateModelTab(CreateModelTabBase):
         self.buttons_grid.addWidget(self.viewer_btn, row, 0)
         self._update_viewer_button_label()
 
-    def _append_thermal_results_summary(self):
+        # "Show results" writes the results summary and the temperature per heat source of the model's
+        # existing run into the log again: after a run they appear by themselves, but a model that is
+        # opened later (or whose log was cleared) has its results on disk only.
+        self.results_btn = QPushButton("📋 Show results")
+        self.results_btn.setToolTip("Write the results summary and the temperature per heat source of the "
+                                    "last run into the log")
+        self.results_btn.clicked.connect(self.show_results)
+        self.buttons_grid.addWidget(self.results_btn, row, 1)
+
+    def show_results(self):
+        """The results of the model's existing run in the log, as after a run. Reads only: the table comes from
+        the result files, <model>_temperatures.csv is left as it is."""
+        self._append_thermal_results_summary(write_csv=False)
+
+    def _append_thermal_results_summary(self, write_csv=True):
         # Parse thermal_results.dat / thermal_results.vtu and append a results summary
-        # to the log. Called from on_finished() after a real simulation run.
+        # to the log. Called from on_finished() after a real simulation run, and by
+        # "Show results" (write_csv=False) for a run that is already there.
         run_path = self.run_folder("elmer_model")
 
         # Heat sources first, then constant-temperature boundaries, regardless of the
@@ -1085,14 +1105,19 @@ class CreateModelTab(CreateModelTabBase):
 
         summary = build_thermal_summary(run_path, source_lines=source_lines)
         self.log_area.appendPlainText("\n" + summary + "\n")
-        self._append_device_temperatures(run_path)
+        if write_csv or read_minmax_temperature(run_path) is not None:      # no run yet: the summary says so
+            self._append_device_temperatures(run_path, write_csv)
 
-    def _append_device_temperatures(self, run_path):
+    def _append_device_temperatures(self, run_path, write_csv=True):
         """The temperature per heat source (with the instance names of a thermal export), in the log and as
-        <model>_temperatures.csv next to the model script: the temperatures back to the circuit simulation."""
+        <model>_temperatures.csv next to the model script: the temperatures back to the circuit simulation.
+        write_csv=False only shows the table and names the file if it is there."""
         thermal = [{"type": o.type, "source_layernum": o.source_layernum, "power": getattr(o, "power", None),
                     "temp": getattr(o, "temp", None)} for o in thermal_objects.objects]
         map_path = self.MainWindow.thermal_tab._thermal_map_path()
+        problem = thermal_map_problem(map_path)
+        if problem:
+            self.log_area.appendPlainText(f"Thermal map not used, the table has no device names: {problem}\n")
         try:
             rows, t_ref, messages = device_results(run_path, thermal,
                                                    read_thermal_map(map_path) if map_path else None)
@@ -1108,11 +1133,15 @@ class CreateModelTab(CreateModelTabBase):
             lines.append("Device T: the footprint's temperature plus the device correction")
         lines.extend(messages)
         csv_path = os.path.join(self.MainWindow.saved_values["sim_path"], self.run_basename() + "_temperatures.csv")
-        try:
-            write_temperatures_csv(csv_path, rows, t_ref, messages)
-            lines.append(f"Written to {csv_path}")
-        except OSError as e:
-            lines.append(f"Could not write {csv_path}: {e}")
+        if not write_csv:
+            if os.path.isfile(csv_path):
+                lines.append(f"As a file: {csv_path}")
+        else:
+            try:
+                write_temperatures_csv(csv_path, rows, t_ref, messages)
+                lines.append(f"Written to {csv_path}")
+            except OSError as e:
+                lines.append(f"Could not write {csv_path}: {e}")
         self.log_area.appendPlainText("\n".join(lines) + "\n")
 
     def on_finished(self, exit_code, exit_status):

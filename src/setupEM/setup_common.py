@@ -6269,12 +6269,22 @@ class MainWindowBase(QMainWindow):
         pieces = [r["piece"] for r in rows if not r.get("full")]
         for message in self.piece_set.path_messages:
             tab.log_area.appendPlainText("Written on another machine: " + message)
-        tab.log_area.appendPlainText(
-            f"Split region {self.piece_set.name}: {len(pieces)} pieces ({', '.join(pieces)}), each its own model. "
-            "The settings (frequencies, mesh, solver, boundaries) are those of the whole region, the same for all "
-            "pieces; a cut is a port wall in both pieces. A piece can have its own mesh (Mesh tab). Start Simulation "
-            f"runs the ticked pieces and joins their results into {self.piece_set.name}'s result.\n")
-        QMessageBox.information(self, "Loaded", f"Split region loaded from {shorten_path_for_display(file_path)}: "
+        if self.piece_set.stacked:
+            tab.log_area.appendPlainText(
+                f"Assembly {self.piece_set.name}, split at the bumps: {len(pieces)} pieces ({', '.join(pieces)}), "
+                "each its own model with its own stackup, joined at the tube ports of the signal bumps. The other "
+                "settings (frequencies, mesh, solver, boundaries) are the same for all pieces. A piece can have its "
+                f"own mesh (Mesh tab). Start Simulation runs the ticked pieces and joins their results into "
+                f"{self.piece_set.name}'s result.\n")
+            kind = "Assembly split at the bumps"
+        else:
+            tab.log_area.appendPlainText(
+                f"Split region {self.piece_set.name}: {len(pieces)} pieces ({', '.join(pieces)}), each its own model. "
+                "The settings (frequencies, mesh, solver, boundaries) are those of the whole region, the same for all "
+                "pieces; a cut is a port wall in both pieces. A piece can have its own mesh (Mesh tab). Start Simulation "
+                f"runs the ticked pieces and joins their results into {self.piece_set.name}'s result.\n")
+            kind = "Split region"
+        QMessageBox.information(self, "Loaded", f"{kind} loaded from {shorten_path_for_display(file_path)}: "
                                 f"{len(pieces)} pieces")
 
     def load_piece(self, row, ask_unsaved=True):

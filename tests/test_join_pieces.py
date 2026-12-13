@@ -130,3 +130,24 @@ def test_a_shifted_reference_plane_on_a_cut_is_refused(tmp_path):
     _write_piece(folder, "p1", LINE.line(100e-6, "m"), where="5 um into the layout")
     with pytest.raises(JoinError, match="reference plane moved"):
         join(path)
+
+
+def test_stacked_set_joins_tube_ports_without_port_walls(tmp_path):
+    """a set split at the bumps (chiplet_xml_composer): its links are tube ports, not calibrated port walls"""
+    folder = str(tmp_path / "whole_pieces")
+    _write_piece(folder, "interposer", LINE.line(100e-6, "m"), calibrated=())
+    _write_piece(folder, "U1", LINE.line(250e-6, "m").flipped(), calibrated=())
+    pieces = [{"name": "interposer", "simcfg": "whole_pieces/interposer.simcfg", "ports": {"1": 1, "2": 3}},
+              {"name": "U1", "simcfg": "whole_pieces/U1.simcfg", "ports": {"1": 2, "2": 3}}]
+    links = [{"ports": [["interposer", 2], ["U1", 2]], "bump": [10.0, 20.0]}]
+    external = [{"port": 1, "piece": "interposer", "piece_port": 1, "layout_port": 1},
+                {"port": 2, "piece": "U1", "piece_port": 1, "layout_port": 2}]
+    path = _set(tmp_path, links, external, pieces)
+    with pytest.raises(JoinError):
+        join(path)                          # a split region: the cut ports must be calibrated port walls
+    data = json.load(open(path))
+    data["pieces"]["kind"] = "stacked"
+    open(path, "w").write(json.dumps(data))
+    out, joined, _ = join(path)
+    assert np.max(abs(joined.s - LINE.line(350e-6, "m").s)) < 1e-10
+    assert "split at the bumps" in open(out).read().splitlines()[0] + open(out).read().splitlines()[1]

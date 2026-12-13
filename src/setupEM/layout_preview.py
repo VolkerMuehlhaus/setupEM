@@ -117,6 +117,21 @@ MARKER_STYLES = {
 def _format_value(value, unit):
     return f"{float(value):g} {unit}"
 
+
+_POWER_PREFIXES = ((1e3, "k"), (1.0, ""), (1e-3, "m"), (1e-6, "µ"), (1e-9, "n"), (1e-12, "p"))
+
+
+def format_power(value):
+    """A power in W with the SI prefix that fits and three significant digits: 0.00595186 -> "5.95 mW",
+    8.25e-05 -> "82.5 µW", 0 -> "0 W". The short form for the preview's labels and legend."""
+    value = float(value)
+    if value == 0 or value != value:
+        return f"{value:g} W"
+    for index, (scale, prefix) in enumerate(_POWER_PREFIXES):
+        # 999.6 mW would round to "1e+03 mW": such a value takes the next larger prefix
+        if abs(value) >= scale * 0.9995 or index == len(_POWER_PREFIXES) - 1:
+            return f"{float(f'{value / scale:.3g}'):g} {prefix}W"
+
 # in-plane port directions -> (dx, dy) unit vector in *scene* coordinates (y
 # already flipped vs. GDS, matching _polygon_points()'s float(-y) convention -
 # GDS +Y is "up", which is -y in scene/screen space). Z/-Z (via ports) have no
@@ -1427,7 +1442,7 @@ class LayoutPreviewWindow(QDialog):
                         # so it never gets one.
                         is_via_port = marker.get("target_layername") is None
                     elif kind == "source":
-                        label_text = _format_value(marker["power"], "W")
+                        label_text = format_power(marker["power"])
                         tooltip = f"Source [{layernum}] {label_text}"
                         is_via_port = False
                     else:  # "boundary"

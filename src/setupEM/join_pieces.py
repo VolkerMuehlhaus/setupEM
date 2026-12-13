@@ -12,6 +12,10 @@ each piece, meet at the same plane, and their de-embedded S-parameters connect d
 The ports of the joined result are the outer ports, numbered as in <export>.simcfg; the header names each one's
 piece. Not in the joined result: coupling between the pieces other than through the lines that cross the cuts.
 
+A set of kind "stacked" (chiplet_xml_composer's Split at the bumps) has the chips of an assembly as its pieces, one
+above the other, cut at a PEC plane at half bump height. Its links are the tube ports that replace the signal bumps,
+one in each piece at the same place on the cut plane: they are joined directly, there is no port wall.
+
     python -m setupEM.join_pieces <export>.simcfg
 """
 import json
@@ -22,8 +26,15 @@ import sys
 import numpy as np
 
 
+STACKED = "stacked"            # the kind of a set split at the bumps (no "kind": a split region of klayout_em_export)
+
+
 class JoinError(Exception):
     pass
+
+
+def is_stacked(section):
+    return isinstance(section, dict) and section.get("kind") == STACKED
 
 
 def read_set(set_path):
@@ -108,6 +119,8 @@ def join(set_path, kind="_deembedded", write=True):
         for name, port in link["ports"]:
             if name not in networks:
                 raise JoinError(f"the cut port {port} of {name} has no piece result")
+            if is_stacked(section):
+                continue            # tube ports at a bump: joined as they are, no port wall
             calibrated = _calibrated_ports(networks[name][1])
             if int(port) not in calibrated:
                 raise JoinError(f"{name} port {port} on a cut is not calibrated at a port wall (its result was made "
@@ -147,8 +160,10 @@ def join(set_path, kind="_deembedded", write=True):
     if write:
         out = joined_path(set_path, data, joined.nports, kind)
         os.makedirs(os.path.dirname(out), exist_ok=True)
+        how = ("split at the bumps: the tube ports at the signal bumps connected" if is_stacked(section) else
+               "the ports on the cuts calibrated (port walls) and connected")
         header = [f"! joined by setupEM from the pieces {', '.join(networks)} ({section.get('folder', '')}): "
-                  "each piece simulated on its own, the ports on the cuts calibrated (port walls) and connected"]
+                  f"each piece simulated on its own, {how}"]
         for e in external:
             header.append(f"!port {e['port']}: {e['piece']} port {e['piece_port']} (layout port {e['layout_port']})")
         _write_touchstone(joined, out, header)

@@ -473,6 +473,23 @@ def read_thermal_map(path):
     return data if isinstance(data, dict) and isinstance(data.get("sources"), list) else None
 
 
+def thermal_map_problem(path):
+    """Why read_thermal_map(path) gives None, as a text for the user, or None if the map can be read. A map that this
+    gds2palace refuses for its format (an assembly of dies needs gds2palace 0.16.0) says to update gds2palace."""
+    if not path or not os.path.isfile(path) or read_thermal_map(path) is not None:
+        return None
+    if _thermal_devices is None:
+        return f"{os.path.basename(path)} is not a thermal map"
+    try:
+        _thermal_devices.util_thermal_map.read_thermal_map(path)
+    except (ValueError, TypeError) as e:
+        text = str(e).replace(path, os.path.basename(path))
+        if "reads up to" in text:
+            text += ": update gds2palace (pip install -U gds2palace)"
+        return text
+    return None
+
+
 def _vtu_device_temperatures(run_path, thermal, thermal_map=None):
     """device_temperatures from the .vtu: for a model built by a gds2palace without thermal_sources.json. Reads one
     file, so with MPI one partition only."""

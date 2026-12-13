@@ -2,6 +2,7 @@
 
 The main new features of the last months, with the version that brought them:
 
+- **Assemblies split at the bumps**: chiplet_xml_composer's pieces of an assembly, one Start Simulation runs and joins them (0.25.0)
 - **setupThermal: coarse device models**: a whole chip meshed coarsely, with the temperature of each transistor (0.23.0)
 - **Result Viewer: feed lines at port walls**: line impedance, effective permittivity and loss from the port calibration (0.22.0)
 - **Stackup Editor: overlapping materials (Priority), thermal conductivity lateral and vertical, limits for stackup variables, datatype per layer** (0.21.0)
@@ -12,6 +13,22 @@ The main new features of the last months, with the version that brought them:
 - **Edit \*.py model in place**: edit any gds2palace model script in the GUI (October 29)
 
 Each dated section below lists the new features first, then changed behaviour, then fixes.
+
+# What's New - December 13, 2026 (setupEM 0.25.0)
+
+## New
+
+**setupThermal: Show results.** A model that was simulated earlier opens with an empty log. The new **Show results** button on the Create Model tab writes the results summary and the temperature per heat source of the last run into the log again. It reads the result files only and leaves `<model>_temperatures.csv` as it is.
+
+**setupThermal, Layout Preview: powers with a prefix.** The labels of the heat sources and the list of sources show the power as `5.95 mW` or `82.5 µW`, with three digits, instead of `0.00595186 W` or `8.25256e-05 W`.
+
+**Assemblies split at the bumps.** chiplet_xml_composer's **Split at the bumps** writes the chips of an assembly as pieces of one set: the interposer and each die, cut at half bump height, joined at the signal bumps. setupEM opens the set like a split region: one **Start Simulation** runs both pieces and joins their results. Each piece keeps its own stackup; the other settings are the same for both.
+
+**Field viewer: a detail in a screenshot.** From the command line, `--focus X Y Z` (µm) puts that point in the middle of the picture and `--zoom 3` magnifies three times, after the view is fitted to the model. Both only with `--screenshot`; in the window, zoom and move with the mouse.
+
+## Fixes
+
+**setupThermal: a thermal map it cannot read.** The heat sources lost their device names without a word when gds2palace refused the thermal map, e.g. the merged map of an assembly of dies from chiplet_xml_composer, which needs a newer gds2palace. The status bar now says why.
 
 # What's New - December 11, 2026 (setupEM 0.24.0)
 
