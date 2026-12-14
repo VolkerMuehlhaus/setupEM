@@ -14,7 +14,7 @@ The main new features of the last months, with the version that brought them:
 
 Each dated section below lists the new features first, then changed behaviour, then fixes.
 
-# What's New - unreleased
+# What's New - December 14, 2026 (setupEM 0.26.0)
 
 ## Changed
 
