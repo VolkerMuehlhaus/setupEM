@@ -18,7 +18,8 @@
 
 """The gds2palace model script that setupEM and setupThermal write (Code tab, File > Export, Create Model), made
 from the settings, the ports or thermal objects, and the solver mode. No Qt: the GUIs call it after collecting the
-tabs' values, and a command can call it with the contents of a settings file.
+tabs' values, and a command can call it with the contents of a settings file. Settings the script needs to read the
+stackup and the layout get the File tab's defaults when the file has none (READ_DEFAULTS).
 
 em_script_text(saved_values, simulation_ports, elmer_mode, for_export)   setupEM, Palace or Elmer EM
 thermal_script_text(saved_values, thermal_objects, for_export)           setupThermal, Elmer thermal
@@ -53,6 +54,16 @@ NO_GUI_EXPORT_LINE = ("# settings['no_gui'] = True   # no gmsh window, for unatt
 # keys written in Hz in the script, held in GHz in the settings
 _GHZ_VALUES = ('fstart', 'fstop', 'fstep')
 _GHZ_LISTS = ('fdump', 'fpoint')
+
+# Settings that every script reads (stackup and GDSII reading), with the value the File tab gives a settings file
+# that has none of them, as a KLayout EM export: without them, a script from such a file stops with a KeyError.
+# merge_polygon_size: also the File tab's default (Preferences can change it there).
+READ_DEFAULTS = {"preprocess_gds": True, "variable_overrides": {}, "merge_polygon_size": 2.0}
+
+
+def _with_read_defaults(saved_values):
+    """saved_values, with READ_DEFAULTS for the keys it doesn't have."""
+    return {**saved_values, **{key: value for key, value in READ_DEFAULTS.items() if key not in saved_values}}
 
 
 def ports_from_struct(ports):
@@ -187,6 +198,7 @@ def em_script_text(saved_values, simulation_ports, elmer_mode, for_export=False,
         fill_factor_solvers = FILL_FACTOR_CORRECTION_SOLVERS
     if palace_linear_solver_settings is None:
         palace_linear_solver_settings = PALACE_LINEAR_SOLVER_SETTINGS
+    saved_values = _with_read_defaults(saved_values)
     palace_mode = not elmer_mode
     lines = []
     _header(lines, app_name, "Model for IHP OpenPDK EM workflow", "elmer_model" if elmer_mode else None)
@@ -313,6 +325,7 @@ def thermal_script_text(saved_values, thermal_objects, for_export=False, app_nam
     gds2palace supports."""
     if heat_flux_output_supported is None:
         heat_flux_output_supported = THERMAL_HEAT_FLUX_OUTPUT
+    saved_values = _with_read_defaults(saved_values)
     lines = []
     _header(lines, app_name, "Thermal model for IHP OpenPDK workflow", "elmer_model")
 

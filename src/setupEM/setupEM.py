@@ -50,6 +50,7 @@ from gds2palace import *
 # rather than imported as part of the setupEM package, so relative import fails.
 if __package__ in (None, ""):
     from setup_common import (
+        MERGE_POLYGON_SIZE_DEFAULT,
         stackup_gds_layer_numbers, EDIT_STYLE_OPTIONAL, EDIT_STYLE_REQUIRED, COMBO_STYLE_REQUIRED, COMBO_STYLE_OPTIONAL,
         SECONDARY_BUTTON_WIDTH,
         FileDropLineEdit, FileInputTab, PythonHighlighter, CodeEditor,
@@ -70,6 +71,7 @@ if __package__ in (None, ""):
     from script_writer import em_script_text
 else:
     from .setup_common import (
+        MERGE_POLYGON_SIZE_DEFAULT,
         stackup_gds_layer_numbers, EDIT_STYLE_OPTIONAL, EDIT_STYLE_REQUIRED, COMBO_STYLE_REQUIRED, COMBO_STYLE_OPTIONAL,
         SECONDARY_BUTTON_WIDTH,
         FileDropLineEdit, FileInputTab, PythonHighlighter, CodeEditor,
@@ -3634,7 +3636,8 @@ class PreferencesDialog(QDialog):
         self._reset_targets.append((self.xml_browse_dir_edit, "xml_browse_directory", "", "text"))
 
         self.purpose_edit = add_row(files_form, "Default GDS layer purpose", "purpose", "0")
-        self.viamerge_edit = add_row(files_form, "Default via array merge distance (µm)", "merge_polygon_size", "0.5")
+        self.viamerge_edit = add_row(files_form, "Default via array merge distance (µm)", "merge_polygon_size",
+                                     MERGE_POLYGON_SIZE_DEFAULT)
         # Import from *.py model writes back into the imported script, as setupEM always did
         self.confirm_reuse_checkbox = QCheckBox("When importing a *.py model: ask before writing over it")
         self.confirm_reuse_checkbox.setChecked(get_preference_bool(self.app_name, "confirm_reuse_import_filename", False))

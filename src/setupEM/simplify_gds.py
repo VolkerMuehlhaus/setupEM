@@ -46,9 +46,9 @@ from PySide6.QtCore import Qt
 # here is not circular - setup_common.py only ever imports this module
 # lazily, at runtime (see MainWindowBase.open_simplify_gds())
 if __package__ in (None, ""):
-    from setup_common import get_preference, get_preference_bool, shorten_path_for_display
+    from setup_common import get_preference, get_preference_bool, shorten_path_for_display, MERGE_POLYGON_SIZE_DEFAULT
 else:
-    from .setup_common import get_preference, get_preference_bool, shorten_path_for_display
+    from .setup_common import get_preference, get_preference_bool, shorten_path_for_display, MERGE_POLYGON_SIZE_DEFAULT
 
 # fixed width for the first label in every single-label row, so their edit
 # boxes all start in the same column - matches the label_width convention
@@ -262,7 +262,8 @@ class SimplifyGdsDialog(QDialog):
 
         via_size_row = QHBoxLayout()
         via_size_row.addWidget(row_label("Distance (µm)"))
-        self.via_merge_size_edit = QLineEdit(str(get_preference(app_name, "merge_polygon_size", "0.5")))
+        self.via_merge_size_edit = QLineEdit(str(get_preference(app_name, "merge_polygon_size",
+                                                                MERGE_POLYGON_SIZE_DEFAULT)))
         self.via_merge_size_edit.setStyleSheet(_EDIT_STYLE)
         via_size_row.addWidget(self.via_merge_size_edit)
         via_size_row.addStretch(1)
