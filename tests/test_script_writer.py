@@ -149,6 +149,29 @@ def test_setupthermal_keeps_heat_flux_output(monkeypatch, app):
     assert "settings['heat_flux_output'] = True" in text
 
 
+@pytest.mark.parametrize("name", ["palace_basic", "thermal"])
+def test_settings_file_without_read_settings(monkeypatch, app, name):
+    """A settings file without preprocess_gds, merge_polygon_size and variable_overrides (a KLayout EM export): the
+    script writer sets them as the GUI does after loading that file, and the script sets every setting it reads.
+    (The GUI also writes its other tabs' defaults, such as the mesh: the writer leaves those to the caller.)"""
+    import re
+    from setupEM import script_writer, setup_common
+    monkeypatch.setattr(setup_common, "get_preference", lambda app_name, key, default=None: default)
+    application, elmer_mode, values, objects = CASES[name]
+    bare = {key: value for key, value in values.items() if key not in script_writer.READ_DEFAULTS}
+    monkeypatch.setitem(CASES, name + "_bare", (application, elmer_mode, bare, objects))
+    inputs, gui_text = gui_script(monkeypatch, name + "_bare", False)
+    if application == "setupThermal":
+        text = script_writer.thermal_script_text(bare, script_writer.thermal_objects_from_struct(objects))
+    else:
+        text = script_writer.em_script_text(bare, script_writer.ports_from_struct(objects), elmer_mode)
+    for key in script_writer.READ_DEFAULTS:
+        line = next(line for line in text.splitlines() if line.startswith(f"settings['{key}'] ="))
+        assert line in gui_text.splitlines()
+    written = set(re.findall(r"^settings\['(\w+)'\]\s*=", text, re.M))
+    assert set(re.findall(r"settings\['(\w+)'\]", text)) <= written
+
+
 def test_ports_from_struct_refuses_what_the_ports_tab_refuses():
     from setupEM import script_writer
     with pytest.raises(ValueError, match="Port 2 is incomplete"):

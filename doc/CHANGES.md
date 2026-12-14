@@ -14,6 +14,16 @@ The main new features of the last months, with the version that brought them:
 
 Each dated section below lists the new features first, then changed behaviour, then fixes.
 
+# What's New - December 14, 2026 (setupEM 0.26.0)
+
+## Changed
+
+**Via arrays are merged at 2 µm spacing by default** (was 0.5 µm), for a new model and for a settings file without the setting. A model or settings file that has its own value keeps it, and so does a default you set in **Preferences**.
+
+## Fixes
+
+**Model script from a settings file without the input file settings.** A script written from a settings file that has no via merge distance, no Preprocess GDSII and no stackup variables, such as the `.simcfg` of a KLayout EM export, stopped with a `KeyError` when it ran. The script now gets the values setupEM itself gives such a file. This is for scripts written without the window, e.g. by an AI agent with `setupEM.script_writer`.
+
 # What's New - December 13, 2026 (setupEM 0.25.0)
 
 Needs gds2palace 0.16.0 or newer (for the thermal map of an assembly of dies).

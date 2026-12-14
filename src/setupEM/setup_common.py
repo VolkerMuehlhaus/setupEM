@@ -65,7 +65,8 @@ if __package__ in (None, ""):
     from config_update import (model_scripts, newer_configs, same_path, linked_scripts, model_settings_snapshot,
                                settings_differences, is_absolute_path, FILE_KEYS, relative_file_paths,
                                portable_file_paths)
-    from script_writer import FILL_FACTOR_CORRECTION_SOLVERS, PALACE_LINEAR_SOLVER_SETTINGS, NO_GUI_EXPORT_LINE
+    from script_writer import (FILL_FACTOR_CORRECTION_SOLVERS, PALACE_LINEAR_SOLVER_SETTINGS, NO_GUI_EXPORT_LINE,
+                               READ_DEFAULTS)
 else:
     from . import gds_hierarchy_scan
     from .script_model import eval_simple_python_expression, ScriptModel, patch_script, LEGACY_SETTINGS
@@ -73,7 +74,11 @@ else:
     from .config_update import (model_scripts, newer_configs, same_path, linked_scripts, model_settings_snapshot,
                                 settings_differences, is_absolute_path, FILE_KEYS, relative_file_paths,
                                 portable_file_paths)
-    from .script_writer import FILL_FACTOR_CORRECTION_SOLVERS, PALACE_LINEAR_SOLVER_SETTINGS, NO_GUI_EXPORT_LINE
+    from .script_writer import (FILL_FACTOR_CORRECTION_SOLVERS, PALACE_LINEAR_SOLVER_SETTINGS, NO_GUI_EXPORT_LINE,
+                                READ_DEFAULTS)
+
+# via array merge distance (um) of a new model and of a settings file without one, as text for the edit fields
+MERGE_POLYGON_SIZE_DEFAULT = str(READ_DEFAULTS["merge_polygon_size"])
 
 # ------------------------------------------------------------------
 # gds2palace feature-compatibility detection: an older gds2palace (e.g. a stale
@@ -783,7 +788,7 @@ class FileInputTab(QWidget):
         self.viamerge_layout = QHBoxLayout()
         self.viamerge_label1 = QLabel("Merge via arrays with spacing ")
         self.viamerge_label1.setFixedWidth(left_label_width)
-        self.viamerge_edit = QLineEdit("0.5")
+        self.viamerge_edit = QLineEdit(MERGE_POLYGON_SIZE_DEFAULT)
         self.viamerge_edit.setStyleSheet(EDIT_STYLE_OPTIONAL)
         self.viamerge_edit.setFixedWidth(70)
         self.viamerge_label2 = QLabel(" µm, 0 = off")
@@ -1237,7 +1242,7 @@ class FileInputTab(QWidget):
         else:
             self.cellname_box.clear()
             self.cellname_box.addItem(cellname_for_display(saved_cellname))
-        viamerge_default = get_preference(self.MainWindow.APP_NAME, "merge_polygon_size", "0.5")
+        viamerge_default = get_preference(self.MainWindow.APP_NAME, "merge_polygon_size", MERGE_POLYGON_SIZE_DEFAULT)
         self.viamerge_edit.setText(str(get_saved_value(saved_values, "merge_polygon_size", viamerge_default)))
         self.fill_factor_box.setCurrentText("enabled" if saved_values.get("fill_factor_correction", False) else "disabled")
         self.preprocess_gds_checkbox.setChecked(bool(get_saved_value(saved_values, "preprocess_gds", True)))
@@ -1261,7 +1266,8 @@ class FileInputTab(QWidget):
             merge_polygon_size = float(self.viamerge_edit.text())
         except Exception:
             QMessageBox.warning(self, "Error", f"Not a valid value for via array merging")
-            self.viamerge_edit.setText(str(get_preference(self.MainWindow.APP_NAME, "merge_polygon_size", "0.5")))
+            self.viamerge_edit.setText(str(get_preference(self.MainWindow.APP_NAME, "merge_polygon_size",
+                                                          MERGE_POLYGON_SIZE_DEFAULT)))
             return False
         saved_values["merge_polygon_size"] = float(merge_polygon_size)
 
