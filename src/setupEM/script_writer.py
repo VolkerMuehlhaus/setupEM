@@ -58,7 +58,10 @@ _GHZ_LISTS = ('fdump', 'fpoint')
 # Settings that every script reads (stackup and GDSII reading), with the value the File tab gives a settings file
 # that has none of them, as a KLayout EM export: without them, a script from such a file stops with a KeyError.
 # merge_polygon_size: also the File tab's default (Preferences can change it there).
-READ_DEFAULTS = {"preprocess_gds": True, "variable_overrides": {}, "merge_polygon_size": 2.0}
+# fill_factor_correction: the File tab's default too. The IHP stackups give a via's conductivity from the resistance
+# of one via, so a merged via array conducts like the real one only with the correction.
+READ_DEFAULTS = {"preprocess_gds": True, "variable_overrides": {}, "merge_polygon_size": 2.0,
+                 "fill_factor_correction": True}
 
 
 def _with_read_defaults(saved_values):

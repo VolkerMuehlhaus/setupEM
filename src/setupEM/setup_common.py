@@ -812,7 +812,7 @@ class FileInputTab(QWidget):
         self.fill_factor_box = QComboBox(self)
         self.fill_factor_box.setStyleSheet(COMBO_STYLE_OPTIONAL)
         self.fill_factor_box.addItems(["enabled", "disabled"])
-        self.fill_factor_box.setCurrentText("disabled")
+        self.fill_factor_box.setCurrentText("enabled" if READ_DEFAULTS["fill_factor_correction"] else "disabled")
         self.fill_factor_box.setToolTip(
             "Merging fills the gaps between vias with via material, so a merged via\n"
             "array conducts better than the real one. Enabled: scale it down by its\n"
@@ -1244,7 +1244,9 @@ class FileInputTab(QWidget):
             self.cellname_box.addItem(cellname_for_display(saved_cellname))
         viamerge_default = get_preference(self.MainWindow.APP_NAME, "merge_polygon_size", MERGE_POLYGON_SIZE_DEFAULT)
         self.viamerge_edit.setText(str(get_saved_value(saved_values, "merge_polygon_size", viamerge_default)))
-        self.fill_factor_box.setCurrentText("enabled" if saved_values.get("fill_factor_correction", False) else "disabled")
+        self.fill_factor_box.setCurrentText(
+            "enabled" if saved_values.get("fill_factor_correction", READ_DEFAULTS["fill_factor_correction"])
+            else "disabled")
         self.preprocess_gds_checkbox.setChecked(bool(get_saved_value(saved_values, "preprocess_gds", True)))
 
         purpose_default = get_preference(self.MainWindow.APP_NAME, "purpose", self.MainWindow.DEFAULT_PURPOSE)
@@ -5808,6 +5810,9 @@ class MainWindowBase(QMainWindow):
                 # set values that are not included in import
                 saved_values["unit"] = 1e-6
                 saved_values["purpose"] = [0]
+                # a script without settings['fill_factor_correction'] runs without the correction (gds2palace's
+                # default): keep that, the File tab's default is for new models and settings files without it
+                saved_values["fill_factor_correction"] = False
 
                 # check what directory the Python code is in, we might use that to prefix gdsfile and XML file
                 modelcode_path = os.path.dirname(file_path)
