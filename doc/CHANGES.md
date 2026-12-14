@@ -5,6 +5,7 @@ The main new features of the last months, with the version that brought them:
 - **Assemblies split at the bumps**: chiplet_xml_composer's pieces of an assembly, one Start Simulation runs and joins them (0.25.0)
 - **setupThermal: coarse device models**: a whole chip meshed coarsely, with the temperature of each transistor (0.23.0)
 - **Result Viewer: feed lines at port walls**: line impedance, effective permittivity and loss from the port calibration (0.22.0)
+- **Check Solver Installation**: a small test model says whether Palace or Elmer is ready, or what failed (0.21.1)
 - **Stackup Editor: overlapping materials (Priority), thermal conductivity lateral and vertical, limits for stackup variables, datatype per layer** (0.21.0)
 - **setupThermal: heat flux, temperature gradient and heat flow per boundary** (0.20.0)
 - **Port walls**: calibrated ports at the layout edge (0.18.0)

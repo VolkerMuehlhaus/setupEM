@@ -31,7 +31,7 @@ The scripts don't install Elmer FEM, which setupThermal and Elmer EM models use:
 
 ### How do I know that Palace or Elmer is installed correctly?
 
-Use **Simulator > Check Solver Installation...** (with gds2palace 0.13.2 or newer). It checks the solver selected in the Simulator menu: it solves a small test model the same way Start Simulation does (for Palace on Windows: in WSL) and compares the result with stored values. It ends with "... is ready" or says what failed; for Elmer it also says whether your build has MUMPS, which Elmer EM models need. In setupThermal, the entry is **Tools > Check Elmer Installation...**. If a model fails but the check passes, the problem is in the model, not in the installation.
+Use **Simulator > Check Solver Installation...**. It checks the solver selected in the Simulator menu: it solves a small test model the same way Start Simulation does (for Palace on Windows: in WSL) and compares the result with stored values. It ends with "... is ready" or says what failed; for Elmer it also says whether your build has MUMPS, which Elmer EM models need. In setupThermal, the entry is **Tools > Check Elmer Installation...**. If a model fails but the check passes, the problem is in the model, not in the installation.
 
 ### I'm on Windows. Does the solver actually run here, or only the model setup?
 
@@ -61,7 +61,7 @@ Merging also fills the gaps between the vias with via material, so the merged bo
 
 ### Do I still need "Preprocess GDSII file" for polygons with holes?
 
-Only with an outdated gds2palace install. Mesh generation was redesigned so cutouts and other self-intersecting polygon boundaries are handled natively. If your setupEM shows this checkbox at all, it means your installed gds2palace predates that change.
+No. gds2palace handles cutouts and other self-intersecting polygon boundaries natively, so setupEM no longer shows this checkbox.
 
 ### What are stackup Variables, and how do they compare to parametric variables in a commercial layout tool?
 
