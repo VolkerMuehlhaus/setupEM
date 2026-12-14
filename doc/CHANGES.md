@@ -15,6 +15,12 @@ The main new features of the last months, with the version that brought them:
 
 Each dated section below lists the new features first, then changed behaviour, then fixes.
 
+# What's New - December 14, 2026 (not released yet)
+
+## Changed
+
+**Correction for via array cross section is enabled by default**, for a new model and for a settings file without the setting, such as the `.simcfg` of a KLayout EM export. A merged via array now conducts like the real array, not like a solid block: the IHP stackups give a via's conductivity from the resistance of one via, so without the correction a merged array has a few times too little resistance. A settings file with its own value keeps it, and a model script without the setting is imported with the correction disabled, as gds2palace runs it.
+
 # What's New - December 14, 2026 (setupEM 0.26.0)
 
 ## Changed
