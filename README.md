@@ -4,11 +4,16 @@
 
 ## What's New
 
+- **Assemblies of dies**: interposer and dies from [chiplet_xml_composer](https://github.com/volkermuehlhaus-claude/chiplet_xml_composer), split at the bumps, simulated and joined
+- **setupThermal: coarse device models**: a whole chip meshed coarsely, with the temperature of each transistor
+- **Feed lines at port walls**: line impedance, effective permittivity and loss in the Result Viewer
+- **Check Solver Installation**: solves a small test model and says whether Palace or Elmer is ready
+- **Stackup Editor**: overlapping materials (Priority), thermal conductivity lateral and vertical, limits for stackup variables, datatype per layer
+- **setupThermal**: powers and temperature per device from the KLayout plug-in's thermal export, heat flux and heat flow per boundary
 - **Port walls**: calibrated ports at the layout edge, de-embedded results
 - **Split regions** from the [KLayout plug-in](https://github.com/VolkerMuehlhaus/klayout_em_export): pieces simulated and joined
 - **Edit \*.py model in place**, also with parameter sweeps
 - **Conductor model** with skin layers, **boundary conditions per side**
-- **setupThermal**: powers and temperatures per device
 - Layout Preview, Results viewer, Model Fit, 3D field viewer, GDSII simplification
 
 See [CHANGES.md](doc/CHANGES.md) for details.
@@ -97,7 +102,7 @@ No script installs Elmer: download it from [elmerfem.org](https://www.elmerfem.o
 
 ### Checking the installation
 
-**Simulator > Check Solver Installation...** in setupEM (with gds2palace 0.13.2 or newer) checks the solver selected in the Simulator menu, Palace or Elmer: it solves a small test model the way Start Simulation does, on Windows in WSL for Palace, and compares the result with stored values. It ends with "Palace is ready" or "Elmer is ready", or says what failed. In setupThermal, the entry is **Tools > Check Elmer Installation...**. On the command line: `python -m gds2palace.scripts.check_palace` and `python -m gds2palace.scripts.check_elmer`.
+**Simulator > Check Solver Installation...** in setupEM checks the solver selected in the Simulator menu, Palace or Elmer: it solves a small test model the way Start Simulation does, on Windows in WSL for Palace, and compares the result with stored values. It ends with "Palace is ready" or "Elmer is ready", or says what failed. In setupThermal, the entry is **Tools > Check Elmer Installation...**. On the command line: `python -m gds2palace.scripts.check_palace` and `python -m gds2palace.scripts.check_elmer`.
 
 ### Updating
 
