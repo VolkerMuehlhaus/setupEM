@@ -112,6 +112,7 @@ def test_layer_that_reaches_past_the_top_is_cut(tmp_path):
     assert len(ticks(calls)) == 3
 
 
+@pytest.mark.skipif(not PCB.is_file(), reason="needs src/examples (not in the wheel): run from the source tree")
 def test_metal_outside_the_dielectrics():
     """Printed circuit board: copper on top of and below the only dielectric."""
     calls, boxes = preview(PCB)
