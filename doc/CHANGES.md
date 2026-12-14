@@ -21,6 +21,8 @@ Each dated section below lists the new features first, then changed behaviour, t
 
 **Correction for via array cross section is enabled by default**, for a new model and for a settings file without the setting, such as the `.simcfg` of a KLayout EM export. A merged via array now conducts like the real array, not like a solid block: the IHP stackups give a via's conductivity from the resistance of one via, so without the correction a merged array has a few times too little resistance. A settings file with its own value keeps it, and a model script without the setting is imported with the correction disabled, as gds2palace runs it.
 
+**When a smaller solver tolerance helps.** The User's Guide and the tooltip of **Solver tolerance** in **Preferences > Palace** say when a value below 1e-6 is worth its run time (the small loss of short lines with a coarse skin-layer mesh, a lowest frequency point that the adaptive sweep did not reproduce), and that it applies to every project. The default stays 1e-6.
+
 # What's New - December 14, 2026 (setupEM 0.26.0)
 
 ## Changed

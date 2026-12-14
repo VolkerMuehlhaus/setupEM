@@ -3694,7 +3694,9 @@ class PreferencesDialog(QDialog):
                      "then shows a warning in the log."))
         self.solver_tol_edit = add_row(
             palace_form, "Solver tolerance (relative residual)", "solver_tol", "1e-6",
-            tooltip="Relative residual tolerance of Palace's linear solver.")
+            tooltip=("Relative residual tolerance of Palace's linear solver (default 1e-6).\n"
+                     "A smaller value such as 1e-8 is more exact and slower. It applies to\n"
+                     "every project: set it back to 1e-6 after the model that needed it."))
         # an older gds2palace hardcodes these, so changing them would have no effect
         for edit in (self.solver_maxits_edit, self.solver_tol_edit):
             edit.setEnabled(bool(PALACE_LINEAR_SOLVER_SETTINGS))
