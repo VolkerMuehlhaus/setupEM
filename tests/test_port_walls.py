@@ -228,7 +228,7 @@ def test_an_error_on_one_wall_still_checks_the_other(monkeypatch, app, messages,
 
 @pytest.mark.parametrize("stackup, top", [
     (STACKUP, "TopMetal2"),
-    (utilities.get_stackup_path("SG13CMOS5L_200um.xml"), "TopMetal1"),
+    (utilities.get_stackup_path("SG13CMOS5L_300um.xml"), "TopMetal1"),
     (os.path.join(os.path.dirname(utilities.get_stackup_path("SG13G2_FEM_200um.xml")), "..", "..", "legacy", "pcb_ro4003.xml"), "Top"),
 ])
 def test_target_and_via_presets_use_the_topmost_metal(monkeypatch, app, stackup, top):

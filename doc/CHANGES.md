@@ -2,6 +2,7 @@
 
 The main new features of the last months, with the version that brought them:
 
+- **Stackups for IHP's default chip height of 300 µm**, with a **breaking change**: the SG13CMOS5L and IntM4TM2 stackup files have new names (not released yet)
 - **Assemblies split at the bumps**: chiplet_xml_composer's pieces of an assembly, one Start Simulation runs and joins them (0.25.0)
 - **setupThermal: coarse device models**: a whole chip meshed coarsely, with the temperature of each transistor (0.23.0)
 - **Result Viewer: feed lines at port walls**: line impedance, effective permittivity and loss from the port calibration (0.22.0)
@@ -16,6 +17,21 @@ The main new features of the last months, with the version that brought them:
 Each dated section below lists the new features first, then changed behaviour, then fixes.
 
 # What's New - December 14, 2026 (not released yet)
+
+## Breaking change
+
+**SG13CMOS5L and IntM4TM2 stackups: 300 µm, with new file names.** IHP delivers chips with a total height of 300 µm by default. The two bundled stackups now have this height, the same files as in gds2palace 0.17.0:
+
+| Before | Now |
+|---|---|
+| `SG13CMOS5L_200um.xml` | `SG13CMOS5L_300um.xml` |
+| `IntM4TM2_FEM_250um.xml` | `IntM4TM2_FEM_300um.xml` |
+
+A saved project that uses one of the old files from setupEM's `data` folder no longer finds it after the update: choose the new file on the **Input Files** tab. To keep the old height, override the stackup variable `total_thickness` there with 200 or 250. Projects with their own copy of the stackup are not affected.
+
+## New
+
+**SG13G2 stackups for 300 µm chip height.** `SG13G2_FEM_300um.xml` and `SG13G2_FEM_300um_passi3D.xml` are for IHP's default chip height: use them for new models. The 200 µm files stay as they are, for chips ordered at 200 µm.
 
 ## Changed
 
