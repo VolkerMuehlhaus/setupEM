@@ -2,7 +2,7 @@
 
 The main new features of the last months, with the version that brought them:
 
-- **Stackups for IHP's default chip height of 300 µm**, one file per technology and passivation: set another height with a stackup override (not released yet)
+- **Stackups for IHP's default chip height of 300 µm**, one file per technology and passivation: set another height with a stackup override (0.27.0)
 - **Assemblies split at the bumps**: chiplet_xml_composer's pieces of an assembly, one Start Simulation runs and joins them (0.25.0)
 - **setupThermal: coarse device models**: a whole chip meshed coarsely, with the temperature of each transistor (0.23.0)
 - **Result Viewer: feed lines at port walls**: line impedance, effective permittivity and loss from the port calibration (0.22.0)
@@ -16,7 +16,7 @@ The main new features of the last months, with the version that brought them:
 
 Each dated section below lists the new features first, then changed behaviour, then fixes.
 
-# What's New - December 14, 2026 (not released yet)
+# What's New - December 16, 2026 (setupEM 0.27.0)
 
 ## Changed
 

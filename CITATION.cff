@@ -15,8 +15,8 @@ keywords:
   - GDSII
   - Palace
   - IHP SG13G2
-version: 0.26.0
-date-released: 2026-12-14
+version: 0.27.0
+date-released: 2026-12-16
 doi: 10.5281/zenodo.23766714
 references:
   - type: software

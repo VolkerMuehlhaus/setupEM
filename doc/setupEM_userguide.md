@@ -1,6 +1,6 @@
 # setupEM and setupThermal User's Guide
 
-Document version: 2026-12-14, setupEM 0.26.0
+Document version: 2026-12-16, setupEM 0.27.0
 
 ## Contents
 [What's New](#whats-new)  
@@ -11,6 +11,7 @@ Document version: 2026-12-14, setupEM 0.26.0
 [User interface overview](#user-interface-overview)  
 [Input Files tab](#input-files-tab)  
 &ensp;[Show Stackup](#show-stackup)  
+&ensp;[The stackups that come with setupEM](#the-stackups-that-come-with-setupem)  
 &ensp;[File description and overriding stackup Variables](#file-description-and-overriding-stackup-variables)  
 [Frequencies tab](#frequencies-tab)  
 [Ports tab](#ports-tab)  
@@ -50,6 +51,7 @@ Document version: 2026-12-14, setupEM 0.26.0
 
 This chapter gives a brief overview of the major features of the last months. For the complete, dated change log, see [`CHANGES.md`](CHANGES.md).
 
+- **Stackups for IHP's default chip height of 300 µm**: one file per technology and passivation, other heights with a stackup override — see "[The stackups that come with setupEM](#the-stackups-that-come-with-setupem)".
 - **Assemblies of dies**: chiplet_xml_composer's **Split at the bumps** writes the interposer and each die as pieces of one set, which setupEM runs and joins like a split region — see "[A split region (pieces)](#a-split-region-pieces)" and the composer's [Split the EM model at the bumps](https://github.com/volkermuehlhaus-claude/chiplet_xml_composer/blob/master/doc/GUI.md#split-the-em-model-at-the-bumps).
 - **setupThermal: coarse device models**: a whole chip meshed coarsely, with the temperature of each transistor from a correction — see "[Mesh tab (setupThermal)](#mesh-tab-setupthermal)".
 - **Feed lines at port walls**: the Result Viewer plots line impedance, effective permittivity and loss of the feed line at each port wall — see "[Feed lines at port walls](#feed-lines-at-port-walls)".
