@@ -128,6 +128,21 @@ The **Show stackup** button visualizes the chosen stackup and its material prope
 
 Note that stackup XML files for Palace/Elmer FEM simulation differ in some details (e.g. MIM modeling) from the XML used for the openEMS flow - each is optimized for its own solver. Using an openEMS stackup here can cause meshing errors; using this FEM stackup for openEMS can slow simulation down.
 
+### The stackups that come with setupEM
+
+**Browse...** starts in the folder with the IHP stackups that come with setupEM:
+
+| File | Technology |
+|---|---|
+| `SG13G2_FEM_300um.xml` | SG13G2, planar passivation |
+| `SG13G2_FEM_300um_passi3D.xml` | SG13G2, conformal passivation around TopMetal2 |
+| `SG13CMOS5L_300um.xml` | SG13CMOS5L |
+| `IntM4TM2_FEM_300um.xml` | IntM4TM2 interposer |
+
+All of them are for a total chip height of 300 µm, IHP's default. **For another height**, e.g. chips ordered at 200 µm, use the same file and enter 200 as override value of `total_thickness` (next section). The layers above the substrate stay the same, only the substrate thickness changes.
+
+The subfolder `previous` has the stackups of earlier setupEM versions. Saved projects that use one of them keep working; don't use them for new models.
+
 ### File description and overriding stackup Variables
 
 If the chosen XML file has a `<!-- File description: ... -->` comment, it's shown as italic text right below the file path - a quick way to see what a stackup file is for without opening it. It ends with the date of the file's last save in the Stackup Editor ("Last changed: YYYY-MM-DD").
