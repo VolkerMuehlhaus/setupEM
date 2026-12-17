@@ -1,6 +1,6 @@
 # setupEM and setupThermal User's Guide
 
-Document version: 2026-12-14, setupEM 0.26.0
+Document version: 2026-12-16, setupEM 0.27.0
 
 ## Contents
 [What's New](#whats-new)  
@@ -11,6 +11,7 @@ Document version: 2026-12-14, setupEM 0.26.0
 [User interface overview](#user-interface-overview)  
 [Input Files tab](#input-files-tab)  
 &ensp;[Show Stackup](#show-stackup)  
+&ensp;[The stackups that come with setupEM](#the-stackups-that-come-with-setupem)  
 &ensp;[File description and overriding stackup Variables](#file-description-and-overriding-stackup-variables)  
 [Frequencies tab](#frequencies-tab)  
 [Ports tab](#ports-tab)  
@@ -50,6 +51,7 @@ Document version: 2026-12-14, setupEM 0.26.0
 
 This chapter gives a brief overview of the major features of the last months. For the complete, dated change log, see [`CHANGES.md`](CHANGES.md).
 
+- **Stackups for IHP's default chip height of 300 µm**: one file per technology and passivation, other heights with a stackup override — see "[The stackups that come with setupEM](#the-stackups-that-come-with-setupem)".
 - **Assemblies of dies**: chiplet_xml_composer's **Split at the bumps** writes the interposer and each die as pieces of one set, which setupEM runs and joins like a split region — see "[A split region (pieces)](#a-split-region-pieces)" and the composer's [Split the EM model at the bumps](https://github.com/volkermuehlhaus-claude/chiplet_xml_composer/blob/master/doc/GUI.md#split-the-em-model-at-the-bumps).
 - **setupThermal: coarse device models**: a whole chip meshed coarsely, with the temperature of each transistor from a correction — see "[Mesh tab (setupThermal)](#mesh-tab-setupthermal)".
 - **Feed lines at port walls**: the Result Viewer plots line impedance, effective permittivity and loss of the feed line at each port wall — see "[Feed lines at port walls](#feed-lines-at-port-walls)".
@@ -127,6 +129,21 @@ The **Show stackup** button visualizes the chosen stackup and its material prope
 <img src="./png/showstackup3.png" alt="stackup" width="750">
 
 Note that stackup XML files for Palace/Elmer FEM simulation differ in some details (e.g. MIM modeling) from the XML used for the openEMS flow - each is optimized for its own solver. Using an openEMS stackup here can cause meshing errors; using this FEM stackup for openEMS can slow simulation down.
+
+### The stackups that come with setupEM
+
+**Browse...** starts in the folder with the IHP stackups that come with setupEM:
+
+| File | Technology |
+|---|---|
+| `SG13G2_FEM_300um.xml` | SG13G2, planar passivation |
+| `SG13G2_FEM_300um_passi3D.xml` | SG13G2, conformal passivation around TopMetal2 |
+| `SG13CMOS5L_300um.xml` | SG13CMOS5L |
+| `IntM4TM2_FEM_300um.xml` | IntM4TM2 interposer |
+
+All of them are for a total chip height of 300 µm, IHP's default. **For another height**, e.g. chips ordered at 200 µm, use the same file and enter 200 as override value of `total_thickness` (next section). The layers above the substrate stay the same, only the substrate thickness changes.
+
+The subfolder `previous` has the stackups of earlier setupEM versions. Saved projects that use one of them keep working; don't use them for new models.
 
 ### File description and overriding stackup Variables
 
