@@ -75,3 +75,9 @@ def test_via_starts_at_the_top_of_a_metal_with_thickness(tmp_path):
   layers = import_layers(tmp_path, "5e5 Siemens/m", "0.15")
   assert layers["MIM"] == ("conductor", 1.5143, 1.6643)
   assert layers["Vmim"] == ("via", 1.6643, 2.3403)
+
+
+def test_suffix_choice_does_not_depend_on_the_order_of_names():
+  names = [f"Via{i}_Merge0p360" for i in range(5)] + [f"Metal{i}_Array0p360" for i in range(5)]
+  assert (momentum_import._find_majority_suffix(names, 4)
+          == momentum_import._find_majority_suffix(names[::-1], 4) == "_Merge0p360")
