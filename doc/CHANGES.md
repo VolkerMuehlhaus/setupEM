@@ -45,6 +45,10 @@ Each dated section below lists the new features first, then changed behaviour, t
 
 **When a smaller solver tolerance helps.** The User's Guide and the tooltip of **Solver tolerance** in **Preferences > Palace** say when a value below 1e-6 is worth its run time (the small loss of short lines with a coarse skin-layer mesh, a lowest frequency point that the adaptive sweep did not reproduce), and that it applies to every project. The default stays 1e-6.
 
+## Fixes
+
+**Stackup Editor, import from ADS (`*.subst`): vias connect to sheet layers.** A layer with a material in Ohm/square, such as the MIM plate, is imported as a sheet without thickness. The via on it (Vmim) started above the sheet, by the thickness given in ADS, so the two were not connected. Such a via now starts at the sheet. If you imported a stackup with such layers before, import it again or correct Zmin of these vias.
+
 # What's New - December 14, 2026 (setupEM 0.26.0)
 
 ## Changed
