@@ -29,6 +29,10 @@ Each dated section below lists the new features first, then changed behaviour, t
 
 **Ports of unequal impedance: `_dc` and `_deembedded` files were not written.** When the ports of a model didn't all have the same impedance, e.g. 50 Ω and 100 Ω, the conversion to Touchstone files wrote the main file and then stopped with a Python error. The `_dc` and `_deembedded` files are now written, with one impedance per port in the option line, as the main file always had it. Files of models with one port impedance don't change.
 
+**Import from \*.py model never starts an openEMS simulation.** A script that calls `runOpenEMS()` without importing openEMS itself was not recognised as an openEMS script. With gds2openEMS installed in the same Python environment, the import ran its simulation, for up to 60 s.
+
+**Special characters in a model script.** On Windows, importing a script with, for example, a typographic quote in a comment could stop with an error.
+
 # What's New - December 14, 2026 (setupEM 0.26.0)
 
 ## Changed

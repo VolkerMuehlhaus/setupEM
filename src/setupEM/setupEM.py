@@ -4224,7 +4224,7 @@ class MainWindow(MainWindowBase):
         #    substring check never matches that)
         #  - setting settings['elmer'] = True directly and calling create_model()
         #    itself (create_elmer() is only a thin wrapper that sets this same flag)
-        with open(file_path) as f:
+        with open(file_path, encoding="utf-8", errors="replace") as f:
             text = f.read()
         elmer_call = re.search(r'create_elmer\s*\(', text)
         elmer_flag = re.search(r'settings\s*\[\s*[\'"]elmer[\'"]\s*\]\s*=\s*True\b', text, re.IGNORECASE)
@@ -4408,7 +4408,7 @@ def parse_python_ports_definitions (file_path):
     skipped_count = 0
 
     # Read your input file line by line
-    with open(file_path) as f:
+    with open(file_path, encoding="utf-8", errors="replace") as f:
         for line in f:
             # strip a trailing comment first (same convention as parse_assignments()
             # in setup_common.py) - otherwise a note like "# single-ended (target 80
