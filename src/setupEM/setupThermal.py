@@ -2065,7 +2065,7 @@ def parse_python_thermal_definitions (file_path):
     consttemp_defs  = []
 
     # Read your input file line by line
-    with open(file_path) as f:
+    with open(file_path, encoding="utf-8", errors="replace") as f:
         for line in f:
             if ".heatsource(" in line:
                 start = line.index(".heatsource(") + len(".heatsource(")

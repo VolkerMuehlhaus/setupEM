@@ -60,7 +60,8 @@ from gds2palace import *
 
 if __package__ in (None, ""):
     import gds_hierarchy_scan
-    from script_model import eval_simple_python_expression, ScriptModel, patch_script, LEGACY_SETTINGS
+    from script_model import (eval_simple_python_expression, ScriptModel, patch_script, LEGACY_SETTINGS,
+                              OPENEMS_RUN_CALLS)
     from script_probe import probe_script
     from config_update import (model_scripts, newer_configs, same_path, linked_scripts, model_settings_snapshot,
                                settings_differences, is_absolute_path, FILE_KEYS, relative_file_paths,
@@ -69,7 +70,8 @@ if __package__ in (None, ""):
                                READ_DEFAULTS)
 else:
     from . import gds_hierarchy_scan
-    from .script_model import eval_simple_python_expression, ScriptModel, patch_script, LEGACY_SETTINGS
+    from .script_model import (eval_simple_python_expression, ScriptModel, patch_script, LEGACY_SETTINGS,
+                               OPENEMS_RUN_CALLS)
     from .script_probe import probe_script
     from .config_update import (model_scripts, newer_configs, same_path, linked_scripts, model_settings_snapshot,
                                 settings_differences, is_absolute_path, FILE_KEYS, relative_file_paths,
@@ -454,7 +456,7 @@ def collect_module_level_constants(file_path):
     # inductor-synthesis-style scripts) must never be treated as one fixed constant.
     known_constants = {}
     try:
-        source = pathlib.Path(file_path).read_text()
+        source = pathlib.Path(file_path).read_text(encoding="utf-8", errors="replace")
         tree = ast.parse(source)
     except (SyntaxError, OSError, UnicodeDecodeError):
         return known_constants
@@ -491,11 +493,15 @@ def is_openems_model_script(file_path):
     # a gds2palace-based script (which does "from gds2palace import *" instead), so
     # this is a reliable, low-false-positive textual check, in the same spirit as the
     # existing Elmer-vs-Palace source-text detection in apply_python_import_data().
+    # So are calls of the gds2openEMS functions that set up and run a simulation, which
+    # work without such an import: Import must not run that script (see probe_script()),
+    # the openEMS simulation would start.
     try:
-        text = pathlib.Path(file_path).read_text()
+        text = pathlib.Path(file_path).read_text(encoding="utf-8", errors="replace")
     except (OSError, UnicodeDecodeError):
         return False
-    return bool(re.search(r'^\s*(?:from|import)\s+(?:openEMS|CSXCAD)\b', text, re.MULTILINE))
+    return bool(re.search(r'^\s*(?:from|import)\s+(?:openEMS|CSXCAD)\b', text, re.MULTILINE)
+                or re.search(r'^[^#\n]*\b(?:' + '|'.join(OPENEMS_RUN_CALLS) + r')\s*\(', text, re.MULTILINE))
 
 
 # Which kind of model each app handles - MainWindow.MODEL_KIND, and the kind
@@ -517,7 +523,7 @@ def detect_model_script_kind(file_path):
     create_palace()/create_elmer() and simulation_port() for EM. Same textual
     approach as is_openems_model_script() and setupEM's Elmer-vs-Palace check."""
     try:
-        text = pathlib.Path(file_path).read_text()
+        text = pathlib.Path(file_path).read_text(encoding="utf-8", errors="replace")
     except (OSError, UnicodeDecodeError):
         return None
     thermal = re.search(r'create_elmer_thermal\s*\(|\.(?:heatsource|constanttemp)\s*\(', text)
@@ -577,7 +583,7 @@ def parse_assignments(file_path):
     # parse lines from a Python model code for variable assigments
     parameters = {}
 
-    for line in pathlib.Path(file_path).read_text().splitlines():
+    for line in pathlib.Path(file_path).read_text(encoding="utf-8", errors="replace").splitlines():
         # Remove comments (anything after # or //)
         line = line.split('#', 1)[0].split('//', 1)[0].strip()
 

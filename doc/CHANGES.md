@@ -51,6 +51,10 @@ Each dated section below lists the new features first, then changed behaviour, t
 
 **Stackup Editor, import from ADS: the same names on every import.** The importer removes a name ending that many layers share, such as `_SG25H5Cu`. When two endings were equally common, it picked one at random, so a layer could have another name after the next import.
 
+**Import from \*.py model never starts an openEMS simulation.** A script that calls `runOpenEMS()` without importing openEMS itself was not recognised as an openEMS script. With gds2openEMS installed in the same Python environment, the import ran its simulation, for up to 60 s.
+
+**Special characters in a model script.** On Windows, importing a script with, for example, a typographic quote in a comment could stop with an error.
+
 # What's New - December 14, 2026 (setupEM 0.26.0)
 
 ## Changed
