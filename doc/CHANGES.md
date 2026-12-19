@@ -23,6 +23,12 @@ Each dated section below lists the new features first, then changed behaviour, t
 
 **When a smaller solver tolerance helps.** The User's Guide and the tooltip of **Solver tolerance** in **Preferences > Palace** say when a value below 1e-6 is worth its run time (the small loss of short lines with a coarse skin-layer mesh, a lowest frequency point that the adaptive sweep did not reproduce), and that it applies to every project. The default stays 1e-6.
 
+## Fixes
+
+**Import from \*.py model never starts an openEMS simulation.** A script that calls `runOpenEMS()` without importing openEMS itself was not recognised as an openEMS script. With gds2openEMS installed in the same Python environment, the import ran its simulation, for up to 60 s.
+
+**Special characters in a model script.** On Windows, importing a script with, for example, a typographic quote in a comment could stop with an error.
+
 # What's New - December 14, 2026 (setupEM 0.26.0)
 
 ## Changed

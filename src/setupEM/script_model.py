@@ -193,6 +193,8 @@ THERMAL_ARGS = {"heatsource": ("power", "source_layernum", "target_layername"),
 THERMAL_ADD_METHOD = {"heatsource": "add_heatsource", "constanttemp": "add_consttemp"}
 
 CREATE_CALLS = ("create_palace", "create_elmer", "create_elmer_thermal", "create_model")
+# the gds2openEMS functions that set up and run a simulation
+OPENEMS_RUN_CALLS = ("setupSimulation", "runSimulation", "runOpenEMS")
 
 _UNRESOLVED = object()
 
@@ -574,6 +576,8 @@ class ScriptModel:
                any(a.name.split(".")[0] in ("openEMS", "CSXCAD") for a in n.names) or
                isinstance(n, ast.ImportFrom) and (n.module or "").split(".")[0] in ("openEMS", "CSXCAD")
                for n in ast.walk(self.tree)):
+            return "openems"
+        if any(isinstance(n, ast.Call) and self._call_name(n) in OPENEMS_RUN_CALLS for n in ast.walk(self.tree)):
             return "openems"
         if self.create_call is None:
             return None
