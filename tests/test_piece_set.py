@@ -520,7 +520,7 @@ def test_relative_paths_are_taken_from_the_files_folder(tmp_path, monkeypatch):
 
 # ---------- a set split at the bumps (chiplet_xml_composer) ----------
 
-DIE_STACKUP = utilities.get_stackup_path("IntM4TM2_FEM_250um.xml")
+DIE_STACKUP = utilities.get_stackup_path("IntM4TM2_FEM_300um.xml")
 
 
 def make_stacked_set(tmp_path):
@@ -558,7 +558,7 @@ def test_stacked_set_keeps_a_stackup_per_piece(tmp_path):
     assert [r["piece"] for r in (interposer, die)] == ["interposer", "U1"] and not die["full"]
     assert die["label"] == "U1   die U1, bumps down to the cut"
     assert "SubstrateFile" not in s.shared()
-    assert os.path.basename(s.effective_values(die)["SubstrateFile"]) == "IntM4TM2_FEM_250um.xml"
+    assert os.path.basename(s.effective_values(die)["SubstrateFile"]) == "IntM4TM2_FEM_300um.xml"
     assert os.path.basename(s.effective_values(interposer)["SubstrateFile"]) == "SG13G2_FEM_200um.xml"
     # the region's port walls: the interposer has its probe ports there, the die ends inside: open sides
     assert s.effective_values(interposer)["boundary"][:2] == ["PORTWALL", "PORTWALL"]
@@ -568,9 +568,9 @@ def test_stacked_set_keeps_a_stackup_per_piece(tmp_path):
     changed = s.store(interposer, dict(s.effective_values(interposer), refined_cellsize=3.0))
     assert changed == ["refined_cellsize"]
     assert s.effective_values(die)["refined_cellsize"] == 3.0
-    assert os.path.basename(s.effective_values(die)["SubstrateFile"]) == "IntM4TM2_FEM_250um.xml"
+    assert os.path.basename(s.effective_values(die)["SubstrateFile"]) == "IntM4TM2_FEM_300um.xml"
     # another stackup for the die: only the die's
-    cmos = utilities.get_stackup_path("SG13CMOS5L_200um.xml").replace("\\", "/")
+    cmos = utilities.get_stackup_path("SG13CMOS5L_300um.xml").replace("\\", "/")
     assert s.store(die, dict(s.effective_values(die), SubstrateFile=cmos)) == ["SubstrateFile"]
     assert s.effective_values(die)["SubstrateFile"] == cmos
     assert os.path.basename(s.effective_values(interposer)["SubstrateFile"]) == "SG13G2_FEM_200um.xml"
@@ -601,11 +601,11 @@ def test_window_opens_a_stacked_set(monkeypatch, app, messages, tmp_path):
     assert os.path.basename(window.saved_values["SubstrateFile"]) == "SG13G2_FEM_200um.xml"
     tab.runs_table.selectRow(1)
     assert window.current_piece["piece"] == "U1"
-    assert os.path.basename(window.saved_values["SubstrateFile"]) == "IntM4TM2_FEM_250um.xml"
+    assert os.path.basename(window.saved_values["SubstrateFile"]) == "IntM4TM2_FEM_300um.xml"
     tab.runs_table.selectRow(0)
     assert os.path.basename(window.saved_values["SubstrateFile"]) == "SG13G2_FEM_200um.xml"
     assert os.path.basename(json.load(open(tmp_path / "assembly_split_pieces" / "U1.simcfg"))["saved_values"]
-                            ["SubstrateFile"]) == "IntM4TM2_FEM_250um.xml"
+                            ["SubstrateFile"]) == "IntM4TM2_FEM_300um.xml"
     window._script_dirty = False
     window._config_baseline = None
     window.close()

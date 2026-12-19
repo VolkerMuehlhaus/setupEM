@@ -34,10 +34,10 @@ import re
 import shutil
 
 if __package__ in (None, ""):
-    from config_update import is_absolute_path, join_path, same_path
+    from config_update import is_absolute_path, join_path, own_stackup_path, same_path
     from join_pieces import _model_place, is_stacked, joined_path, read_set, result_path
 else:
-    from .config_update import is_absolute_path, join_path, same_path
+    from .config_update import is_absolute_path, join_path, own_stackup_path, same_path
     from .join_pieces import _model_place, is_stacked, joined_path, read_set, result_path
 
 FREQUENCY_KEYS = ("fstart", "fstop", "fstep", "fpoint", "fdump")
@@ -233,6 +233,9 @@ class PieceSet:
             # a relative path is relative to the file's own folder (folders[0]), as setupEM reads it
             if not path or os.path.exists(join_path(folders[0], path)):
                 return None
+            own = own_stackup_path(path) if stackup else None
+            if own:
+                return own.replace("\\", "/")
             name = os.path.basename(str(path).replace("\\", "/"))
             for folder in folders:
                 candidate = os.path.join(folder, name)

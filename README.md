@@ -4,6 +4,7 @@
 
 ## What's New
 
+- **Stackups for IHP's default chip height of 300 µm**, other heights with a stackup override
 - **Assemblies of dies**: interposer and dies from [chiplet_xml_composer](https://github.com/volkermuehlhaus-claude/chiplet_xml_composer), split at the bumps, simulated and joined
 - **setupThermal: coarse device models**: a whole chip meshed coarsely, with the temperature of each transistor
 - **Feed lines at port walls**: line impedance, effective permittivity and loss in the Result Viewer

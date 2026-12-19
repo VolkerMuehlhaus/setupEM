@@ -2,6 +2,7 @@
 
 The main new features of the last months, with the version that brought them:
 
+- **Stackups for IHP's default chip height of 300 µm**, one file per technology and passivation: set another height with a stackup override (0.27.0)
 - **Assemblies split at the bumps**: chiplet_xml_composer's pieces of an assembly, one Start Simulation runs and joins them (0.25.0)
 - **setupThermal: coarse device models**: a whole chip meshed coarsely, with the temperature of each transistor (0.23.0)
 - **Result Viewer: feed lines at port walls**: line impedance, effective permittivity and loss from the port calibration (0.22.0)
@@ -15,15 +16,40 @@ The main new features of the last months, with the version that brought them:
 
 Each dated section below lists the new features first, then changed behaviour, then fixes.
 
-# What's New - December 14, 2026 (not released yet)
+# What's New - December 16, 2026 (setupEM 0.27.0)
 
 ## Changed
+
+**Only stackups for 300 µm chip height, other heights with a stackup override.** IHP delivers chips with a total height of 300 µm by default. setupEM now comes with four stackups, all for this height and the same files as in gds2palace 0.17.0: `SG13G2_FEM_300um.xml`, `SG13G2_FEM_300um_passi3D.xml` (conformal passivation), `SG13CMOS5L_300um.xml` and `IntM4TM2_FEM_300um.xml`. The files for other heights and the legacy files are no longer offered.
+
+**For another chip height**, choose the 300 µm file and enter the height in µm as override value of `total_thickness`, in **Override stackup Variables** on the **Input Files** tab:
+
+| File before | File now | Override `total_thickness` |
+|---|---|---:|
+| `SG13G2_FEM_200um.xml` | `SG13G2_FEM_300um.xml` | 200 |
+| `SG13G2_FEM_200um_passi3D.xml` | `SG13G2_FEM_300um_passi3D.xml` | 200 |
+| `SG13CMOS5L_200um.xml` | `SG13CMOS5L_300um.xml` | 200 |
+| `IntM4TM2_FEM_250um.xml` | `IntM4TM2_FEM_300um.xml` | 250 |
+| `SG13G2_200um.xml` (legacy) | `SG13G2_FEM_300um.xml` | 200 |
+| `SG13G2_100um.xml` (legacy) | `SG13G2_FEM_300um.xml` | 100 |
+| `SG13G2_nosub.xml` (legacy) | `SG13G2_FEM_300um.xml` | 25 |
+
+- **SG13G2:** the air layer above the chip is now 300 µm thick, it was 200 µm. Override `air_thickness` with 200 too if you want exactly the old model.
+- **Legacy files:** the new files differ from them in a few more details, see [the list in gds2palace](https://github.com/VolkerMuehlhaus/gds2palace_ihp_sg13g2/blob/main/XML_stackup/latest/IHP/README.md#legacy-files-and-their-replacement).
+
+**Saved projects keep working, with the same results.** The files that earlier versions had are now in the subfolder `data/previous`. When a settings file or model script uses one of them, setupEM finds it there when you open it, and says so in the log. Use them only for existing models.
+
+**A model script that you run directly with Python**, without setupEM, still has the old path and stops with an error that the stackup file is not found. Open the script in setupEM and create the model again, or change the path in the script.
 
 **Correction for via array cross section is enabled by default**, for a new model and for a settings file without the setting, such as the `.simcfg` of a KLayout EM export. A merged via array now conducts like the real array, not like a solid block: the IHP stackups give a via's conductivity from the resistance of one via, so without the correction a merged array has a few times too little resistance. A settings file with its own value keeps it, and a model script without the setting is imported with the correction disabled, as gds2palace runs it.
 
 **When a smaller solver tolerance helps.** The User's Guide and the tooltip of **Solver tolerance** in **Preferences > Palace** say when a value below 1e-6 is worth its run time (the small loss of short lines with a coarse skin-layer mesh, a lowest frequency point that the adaptive sweep did not reproduce), and that it applies to every project. The default stays 1e-6.
 
 ## Fixes
+
+**Stackup Editor, import from ADS (`*.subst`): vias connect to sheet layers.** A layer with a material in Ohm/square, such as the MIM plate, is imported as a sheet without thickness. The via on it (Vmim) started above the sheet, by the thickness given in ADS, so the two were not connected. Such a via now starts at the sheet. If you imported a stackup with such layers before, import it again or correct Zmin of these vias.
+
+**Stackup Editor, import from ADS: the same names on every import.** The importer removes a name ending that many layers share, such as `_SG25H5Cu`. When two endings were equally common, it picked one at random, so a layer could have another name after the next import.
 
 **Import from \*.py model never starts an openEMS simulation.** A script that calls `runOpenEMS()` without importing openEMS itself was not recognised as an openEMS script. With gds2openEMS installed in the same Python environment, the import ran its simulation, for up to 60 s.
 

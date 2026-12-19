@@ -65,7 +65,7 @@ if __package__ in (None, ""):
     from script_probe import probe_script
     from config_update import (model_scripts, newer_configs, same_path, linked_scripts, model_settings_snapshot,
                                settings_differences, is_absolute_path, FILE_KEYS, relative_file_paths,
-                               portable_file_paths)
+                               portable_file_paths, own_stackup_path, STACKUP_DIR, PREVIOUS_STACKUP_DIR)
     from script_writer import (FILL_FACTOR_CORRECTION_SOLVERS, PALACE_LINEAR_SOLVER_SETTINGS, NO_GUI_EXPORT_LINE,
                                READ_DEFAULTS)
 else:
@@ -75,7 +75,7 @@ else:
     from .script_probe import probe_script
     from .config_update import (model_scripts, newer_configs, same_path, linked_scripts, model_settings_snapshot,
                                 settings_differences, is_absolute_path, FILE_KEYS, relative_file_paths,
-                                portable_file_paths)
+                                portable_file_paths, own_stackup_path, STACKUP_DIR, PREVIOUS_STACKUP_DIR)
     from .script_writer import (FILL_FACTOR_CORRECTION_SOLVERS, PALACE_LINEAR_SOLVER_SETTINGS, NO_GUI_EXPORT_LINE,
                                 READ_DEFAULTS)
 
@@ -395,6 +395,9 @@ def resolve_missing_file_paths(saved_values, reference_dir, keys=("GdsFile", "Su
     silently swapping in a different file (even same-named) without saying so could
     be confusing if it's actually a stale/different copy.
 
+    A stackup from setupEM's own data folder (the stackups it comes with) is looked up there first, also among
+    those of earlier versions (data/previous), see own_stackup_path().
+
     A stackup not found there is looked up among the stackups that ship with gds2palace (the same name): a
     script written on Windows names D:/.../XML_stackup/latest/IHP/<name>, the same file is elsewhere on Linux.
 
@@ -414,11 +417,17 @@ def resolve_missing_file_paths(saved_values, reference_dir, keys=("GdsFile", "Su
         elif os.path.isfile(old_path):
             continue
         name = os.path.basename(str(old_path).replace('\\', '/'))
-        candidate = os.path.join(reference_dir, name)
-        if not os.path.isfile(candidate) and key == "SubstrateFile":
-            candidate = _bundled_stackup_path(name)
+        candidate = own_stackup_path(old_path) if key == "SubstrateFile" else None
+        if not candidate:
+            candidate = os.path.join(reference_dir, name)
+            if not os.path.isfile(candidate) and key == "SubstrateFile":
+                candidate = _bundled_stackup_path(name)
         if candidate and os.path.isfile(candidate):
             saved_values[key] = candidate.replace('\\', '/')
+            if same_path(os.path.dirname(candidate), PREVIOUS_STACKUP_DIR):
+                messages.append(f"Stackup {name} is from an earlier setupEM version: using setupEM's copy in "
+                                "data/previous, the model stays the same")
+                continue
             messages.append(
                 f"{key}: {shorten_path_for_display(old_path)} not found, "
                 f"using {shorten_path_for_display(candidate)} instead"
@@ -990,6 +999,8 @@ class FileInputTab(QWidget):
         # start browsing from previous file location, if valid
         previous_file = self.XML_file_edit.text()
         previous_directory = os.path.dirname(previous_file)
+        if same_path(previous_directory, PREVIOUS_STACKUP_DIR):
+            previous_directory = STACKUP_DIR    # a new choice: the current stackups
         if not os.path.isdir(previous_directory):
             # user-configured default (Preferences > Files), falling back to
             # the XML files bundled with setupEM if unset/invalid
@@ -997,9 +1008,8 @@ class FileInputTab(QWidget):
             if custom_dir and os.path.isdir(custom_dir):
                 previous_directory = custom_dir
             else:
-                package_data = os.path.join(os.path.dirname(__file__), "data")
-                if os.path.exists(package_data):
-                    previous_directory = package_data
+                if os.path.exists(STACKUP_DIR):
+                    previous_directory = STACKUP_DIR
                 else:
                     previous_directory = ""
 
