@@ -47,6 +47,10 @@ Each dated section below lists the new features first, then changed behaviour, t
 
 ## Fixes
 
+**Elmer results: S21 and S12 differed for ports of unequal size.** With ports of different width, length or impedance, the transmission in an Elmer result was too large in one direction and too small in the other, e.g. by 17 % and 15 % for the two via ports of gds2palace's MIM capacitor example. The conversion to Touchstone files now corrects this, and Elmer and Palace give the same S-parameters there. Results with ports of the same size and impedance don't change. A model solved before must be converted again to get the corrected files. See "Ports of unequal size or impedance" in gds2palace's [EM model limitations with Elmer](https://github.com/VolkerMuehlhaus/gds2palace_ihp_sg13g2/blob/main/doc/EM_model_limitations_Elmer.md).
+
+**Ports of unequal impedance: `_dc` and `_deembedded` files were not written.** When the ports of a model didn't all have the same impedance, e.g. 50 Ω and 100 Ω, the conversion to Touchstone files wrote the main file and then stopped with a Python error. The `_dc` and `_deembedded` files are now written, with one impedance per port in the option line, as the main file always had it. Files of models with one port impedance don't change.
+
 **Stackup Editor, import from ADS (`*.subst`): vias connect to sheet layers.** A layer with a material in Ohm/square, such as the MIM plate, is imported as a sheet without thickness. The via on it (Vmim) started above the sheet, by the thickness given in ADS, so the two were not connected. Such a via now starts at the sheet. If you imported a stackup with such layers before, import it again or correct Zmin of these vias.
 
 **Stackup Editor, import from ADS: the same names on every import.** The importer removes a name ending that many layers share, such as `_SG25H5Cu`. When two endings were equally common, it picked one at random, so a layer could have another name after the next import.
