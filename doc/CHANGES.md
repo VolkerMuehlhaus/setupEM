@@ -16,7 +16,9 @@ The main new features of the last months, with the version that brought them:
 
 Each dated section below lists the new features first, then changed behaviour, then fixes.
 
-# What's New - December 16, 2026 (setupEM 0.27.0)
+# What's New - December 19, 2026 (setupEM 0.27.0)
+
+Needs gds2palace 0.17.1 or newer (it makes the Touchstone files, with the two fixes for ports of unequal size or impedance).
 
 ## Changed
 
