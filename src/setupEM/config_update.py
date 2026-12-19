@@ -36,7 +36,7 @@ import pathlib
 
 __all__ = ["LAYOUT_KEYS", "port_differences", "layout_differences", "newer_configs", "model_scripts",
            "same_path", "linked_scripts", "model_settings_snapshot", "settings_differences", "is_absolute_path",
-           "join_path", "FILE_KEYS", "relative_file_paths", "portable_file_paths"]
+           "join_path", "FILE_KEYS", "relative_file_paths", "portable_file_paths", "own_stackup_path"]
 
 
 def is_absolute_path(path):
@@ -50,6 +50,27 @@ def is_absolute_path(path):
 def join_path(base_dir, path):
     """path taken from base_dir if it is relative (of either OS, see is_absolute_path), else path itself."""
     return path if is_absolute_path(path) else os.path.join(base_dir, path)
+
+
+# the stackups that come with setupEM; previous/ has those that earlier versions had here, for models that use them
+STACKUP_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data")
+PREVIOUS_STACKUP_DIR = os.path.join(STACKUP_DIR, "previous")
+
+
+def own_stackup_path(path):
+    """Where a stackup that came with setupEM is now, or None. path: as a model or settings file names it, in the
+    data folder of this setupEM before an update, or of another installation (another Python, the other OS). A file
+    that only has the same name, from any other folder, is not taken: it can be the user's changed copy."""
+    *folder, name = str(path or "").replace("\\", "/").split("/")
+    if folder and folder[-1].lower() == "previous":
+        folder.pop()
+    if [part.lower() for part in folder[-2:]] != ["setupem", "data"]:
+        return None
+    for directory in (STACKUP_DIR, PREVIOUS_STACKUP_DIR):
+        candidate = os.path.join(directory, name)
+        if os.path.isfile(candidate):
+            return candidate
+    return None
 
 
 FILE_KEYS = ("GdsFile", "SubstrateFile")
