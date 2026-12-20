@@ -62,11 +62,11 @@ if __package__ in (None, ""):
         eval_simple_python_expression, collect_module_level_constants,
         find_paraview_exe, FILL_FACTOR_CORRECTION_SOLVERS, PALACE_LINEAR_SOLVER_SETTINGS,
         GDS2PALACE_CONDUCTOR_MODELS, MODEL_KIND_EM,
-        protected_script_message, resolve_missing_file_paths,
+        protected_script_message,
     )
     from palace_results import build_results_summary, find_output_dir, find_paraview_files
     from script_model import ScriptModel
-    from config_update import LAYOUT_KEYS, layout_differences, port_differences, join_path
+    from config_update import layout_differences, port_differences
     from cli_common import add_version_argument, start_file_errors
     from script_writer import em_script_text
 else:
@@ -83,11 +83,11 @@ else:
         eval_simple_python_expression, collect_module_level_constants,
         find_paraview_exe, FILL_FACTOR_CORRECTION_SOLVERS, PALACE_LINEAR_SOLVER_SETTINGS,
         GDS2PALACE_CONDUCTOR_MODELS, MODEL_KIND_EM,
-        protected_script_message, resolve_missing_file_paths,
+        protected_script_message,
     )
     from .palace_results import build_results_summary, find_output_dir, find_paraview_files
     from .script_model import ScriptModel
-    from .config_update import LAYOUT_KEYS, layout_differences, port_differences, join_path
+    from .config_update import layout_differences, port_differences
     from .cli_common import add_version_argument, start_file_errors
     from .script_writer import em_script_text
 
@@ -3208,6 +3208,8 @@ class CreateModelTab(CreateModelTabBase):
         # Request all tabs to save values again,
         # which can do some update to saved_values
         self.MainWindow.save_all_tabs()
+        if not self.MainWindow.check_config_on_disk("Create Model"):
+            return
 
         # with a port wall, check the wall ports before writing anything (reads the layout, no meshing);
         # without one this costs nothing
@@ -4294,18 +4296,8 @@ class MainWindow(MainWindowBase):
         return (port_differences(self.preserve_objects(), data.get("ports", []))
                 + layout_differences(self.saved_values, data.get("saved_values") or {}, base_dir))
 
-    def apply_config_update(self, data, base_dir):
-        # ports, GDS file, stackup, cell and purpose from the settings file; everything else stays
-        saved = data.get("saved_values") or {}
-        layout = {key: saved[key] for key in LAYOUT_KEYS if key in saved}
-        for key in ("GdsFile", "SubstrateFile"):
-            if layout.get(key):
-                layout[key] = join_path(base_dir, layout[key]).replace("\\", "/")
-        resolve_missing_file_paths(layout, base_dir)
-        self.saved_values.update(layout)
+    def apply_layout_objects(self, data):
         self.ports_tab.update_port_from_import(data.get("ports", []))
-        self.load_all_tabs()
-        self.save_all_tabs()
 
     def preserve_extra(self, baseline_values, current_values):
         # fdump_enabled is Elmer's GUI-only field dump checkbox; in Elmer mode it

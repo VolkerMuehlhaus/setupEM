@@ -1,0 +1,148 @@
+# A settings file that is open in the window is written again by another program, as a layout tool does at every export:
+# the ports are numbered anew and the layout file is the new one. Save must not put the old ports back, and Create
+# Model must not make a model of the new layout with the old ports. And: a settings file for a simulator that the
+# program doesn't have is not opened.
+#
+# Run from the repo root:   python -m pytest tests
+
+import json
+import os
+
+import pytest
+from PySide6.QtWidgets import QMessageBox
+
+from test_port_walls import answer, app, close_window, gssg_gds, messages, open_window  # noqa: F401  (fixtures)
+from test_return_applies import open_window as open_any_window
+
+TAKE, KEEP = "Take them from the file", "Keep the ones of this window"
+
+
+def export(path, change):
+    """The layout tool writes the file again; change(data) is what the new export has."""
+    data = json.load(open(path))
+    change(data)
+    with open(path, "w") as f:
+        json.dump(data, f)
+
+
+def one_port(data):
+    data["ports"] = data["ports"][:1]
+
+
+def port_numbers(window):
+    return [p["portnumber"] for p in window.native_config_extra_struct()["ports"]]
+
+
+@pytest.fixture
+def opened(monkeypatch, app, messages, tmp_path):
+    window, module = open_window(monkeypatch, gssg_gds(tmp_path / "line.gds"))
+    window.save_all_tabs()
+    data = {"application": "setupEM", "data_format": "1.0", "saved_values": dict(module.saved_values)}
+    data["saved_values"].update(sim_path=str(tmp_path), model_basename="line_model")
+    data.update(window.native_config_extra_struct())
+    path = tmp_path / "line.simcfg"
+    path.write_text(json.dumps(data))
+    window.load_configuration_from_file(str(path))
+    monkeypatch.setattr(window.create_model_tab.process, "start", lambda *args: None)       # no meshing
+    yield window, str(path)
+    close_window(window)
+
+
+def test_save_takes_the_new_ports_and_keeps_the_other_settings(monkeypatch, opened):
+    window, path = opened
+    export(path, one_port)
+    window.frequencies_tab.stop_edit.setText("77")
+    asked = answer(monkeypatch, TAKE)
+    assert window.save_current_file()
+    assert len(asked) == 1 and "port 2: removed" in asked[0]
+    data = json.load(open(path))
+    assert [p["portnumber"] for p in data["ports"]] == [1] and data["saved_values"]["fstop"] == 77
+    assert window.save_current_file() and len(asked) == 1, "asked once"
+
+
+def test_save_can_keep_the_ports_of_the_window_or_stop(monkeypatch, opened):
+    window, path = opened
+    export(path, one_port)
+    asked = answer(monkeypatch, "Cancel")
+    assert not window.save_current_file() and len(json.load(open(path))["ports"]) == 1, "nothing written"
+    asked = answer(monkeypatch, KEEP)
+    assert window.save_current_file() and len(json.load(open(path))["ports"]) == 2 and len(asked) == 1
+
+
+def test_create_model_asks_and_the_script_has_the_new_ports(monkeypatch, opened, tmp_path):
+    window, path = opened
+    export(path, one_port)
+    tab = window.create_model_tab
+    window.saved_values.update(preview_only=False, no_preview=True)
+    answer(monkeypatch, "Cancel")
+    tab.create_model()
+    assert not os.path.exists(tmp_path / "line_model.py")
+    asked = answer(monkeypatch, TAKE)
+    tab.create_model()
+    script = (tmp_path / "line_model.py").read_text()
+    assert len(asked) == 1 and "portnumber=1" in script and "portnumber=2" not in script
+
+
+def test_no_question_without_a_change_of_ports_or_layout(monkeypatch, opened):
+    window, path = opened
+    asked = answer(monkeypatch, "Cancel")
+    window.saved_values.update(preview_only=False, no_preview=True)
+    window.create_model_tab.create_model()                      # writes the link to the script into the file
+    assert "model_script" in json.load(open(path))
+    export(path, lambda data: data["saved_values"].update(fstop=12))
+    assert window.save_current_file() and not asked
+
+
+def test_the_settings_copy_of_create_model_is_no_change(monkeypatch, opened):
+    window, path = opened
+    window.create_model_tab.modelname_edit.setText("line")      # line.simcfg is also the file that is open
+    window.create_model_tab.save_values()
+    window.ports_tab.update_port_from_import(window.native_config_extra_struct()["ports"][:1])
+    window.saved_values.update(preview_only=False, no_preview=True)
+    asked = answer(monkeypatch, "Cancel")
+    monkeypatch.setattr(QMessageBox, "question", staticmethod(lambda *a, **k: QMessageBox.Yes))
+    window.create_model_tab.create_model()
+    assert json.load(open(path))["written_with"] == "line.py"
+    assert window.save_current_file() and not asked
+
+
+def test_the_bar_offers_the_update(opened):
+    window, path = opened
+    export(path, one_port)
+    window.tabs_widget.setCurrentWidget(window.mesh_tab)
+    assert not window.info_bar.isHidden() and "line.simcfg was changed" in window.info_bar_label.text()
+    assert port_numbers(window) == [1, 2]
+    window.info_bar_button.click()
+    assert port_numbers(window) == [1] and window.info_bar.isHidden()
+
+
+def test_heat_sources(monkeypatch, app, messages, tmp_path):
+    window = open_any_window(monkeypatch, "setupThermal")
+    try:
+        gds = gssg_gds(tmp_path / "line.gds")
+        source = {"source_layernum": 201, "target_layername": "TopMetal2", "type": "source", "power": 0.1}
+        path = tmp_path / "line.tsimcfg"
+        path.write_text(json.dumps({"application": "setupThermal", "data_format": "1.0",
+                                    "saved_values": {"GdsFile": gds}, "thermal": [source]}))
+        window.load_configuration_from_file(str(path))
+        export(path, lambda data: data["thermal"].append({**source, "source_layernum": 202, "power": 0.2}))
+        asked = answer(monkeypatch, TAKE)
+        assert window.save_current_file() and "layer 202: new" in asked[0]
+        assert [t["power"] for t in json.load(open(path))["thermal"]] == [0.1, 0.2]
+    finally:
+        close_window(window)
+
+
+def test_a_file_for_another_simulator_is_not_opened(opened, messages, tmp_path):
+    from setupEM import cli_common
+    window, path = opened
+    other = tmp_path / "other.simcfg"
+    data = json.load(open(path))
+    for simulator, refused in (("openems", True), ("palace", False)):
+        data["simulator"] = simulator
+        other.write_text(json.dumps(data))
+        messages.clear()
+        window.load_configuration_from_file(str(other))
+        assert (window.config_file == path) is refused
+        assert any("openems" in text for _kind, text in messages) is refused
+        assert bool(cli_common.start_file_errors("setupEM", simcfg=str(other))) is refused
