@@ -117,6 +117,16 @@ def test_the_bar_offers_the_update(opened):
     assert port_numbers(window) == [1] and window.info_bar.isHidden()
 
 
+def test_the_update_keeps_what_was_just_typed(opened):
+    window, path = opened
+    export(path, one_port)
+    window.tabs_widget.setCurrentWidget(window.frequencies_tab)
+    window.frequencies_tab.stop_edit.setText("77")      # still on this tab: not stored yet
+    window.info_bar_button.click()
+    assert port_numbers(window) == [1]
+    assert float(window.frequencies_tab.stop_edit.text()) == 77 and window.saved_values["fstop"] == 77
+
+
 def test_port_walls_at_other_sides_are_said(opened):
     window, path = opened
     def new_export(data):

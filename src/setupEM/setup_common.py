@@ -6179,6 +6179,7 @@ class MainWindowBase(QMainWindow):
     def apply_config_update(self, data, base_dir):
         """Take the layout part of data (ports or heat sources, GDS file, stackup, cell and purpose) into the tabs;
         everything else stays."""
+        self.save_all_tabs()        # what was just typed is shown again below
         saved = data.get("saved_values") or {}
         layout = {key: saved[key] for key in LAYOUT_KEYS if key in saved}
         for key in ("GdsFile", "SubstrateFile"):

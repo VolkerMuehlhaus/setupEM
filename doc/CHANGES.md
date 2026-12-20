@@ -24,6 +24,8 @@ Each dated section below lists the new features first, then changed behaviour, t
 
 **A new export from KLayout while its settings file is open.** When you exported the layout again with the `.simcfg` or `.tsimcfg` still open in setupEM or setupThermal, the window kept the old ports or heat sources. Save wrote them over the new ones, and Create Model used them with the new layout. Now a bar says that the file was changed, with a button to take over the ports, heat sources and layout settings; your other settings stay. Save, Preview and Create Model ask first. If the new export has port walls at other sides, the bar says so: you set them on the Mesh tab.
 
+**"Update from it" keeps what was just typed.** When a script was edited in place and you typed a value, then pressed the button to take ports and layout settings from the settings file, the value went back to the old one.
+
 **A settings file for another simulator is not opened.** A `.simcfg` can name a simulator that setupEM doesn't have, for example openEMS. setupEM opened it as a Palace model; now it says so instead.
 
 # What's New - December 19, 2026 (setupEM 0.27.0)
