@@ -35,7 +35,7 @@ import os
 import pathlib
 
 __all__ = ["LAYOUT_KEYS", "port_differences", "layout_differences", "newer_configs", "model_scripts",
-           "same_path", "linked_scripts", "model_settings_snapshot", "settings_differences", "is_absolute_path",
+           "same_path", "linked_scripts", "objects_differences", "file_differences", "port_wall_note", "model_settings_snapshot", "settings_differences", "is_absolute_path",
            "join_path", "FILE_KEYS", "relative_file_paths", "portable_file_paths", "own_stackup_path"]
 
 
@@ -176,6 +176,54 @@ def layout_differences(old_values, new_values, new_base_dir=""):
         elif old != new:
             out.append(f"{LAYOUT_LABELS[key]}: {old} -> {new}")
     return out
+
+
+def objects_differences(old_objects, new_objects):
+    """Readable differences between two lists of heat sources and temperature boundaries (setupThermal), [] if they
+    match. A changed power counts: a layout tool keeps it, so it was changed on purpose."""
+    def by_layer(objects):
+        found = {}
+        for entry in objects:
+            found.setdefault(str(entry.get("source_layernum")), []).append(
+                tuple(str(entry.get(key) or "") for key in ("target_layername", "type", "power", "temp")))
+        return found
+    old, new = by_layer(old_objects), by_layer(new_objects)
+    out = []
+    for layer in sorted(set(old) | set(new), key=lambda number: (len(number), number)):
+        if layer not in new:
+            out.append(f"heat source or boundary on layer {layer}: removed")
+        elif layer not in old:
+            out.append(f"heat source or boundary on layer {layer}: new")
+        elif old[layer] != new[layer]:
+            out.append(f"heat source or boundary on layer {layer}: changed")
+    return out
+
+
+def file_differences(old_data, new_data, base_dir=""):
+    """What another program changed in a settings file: readable differences of the ports, the heat sources and the
+    layout settings between two contents of the same file (in base_dir), [] if none. Its other settings and keys don't count."""
+    return (port_differences(old_data.get("ports") or [], new_data.get("ports") or [])
+            + objects_differences(old_data.get("thermal") or [], new_data.get("thermal") or [])
+            + layout_differences(old_data.get("saved_values") or {}, new_data.get("saved_values") or {}, base_dir))
+
+
+def port_wall_note(values, new_values):
+    """A sentence for the user if a settings file (new_values: its saved_values) has its port walls at other sides of the
+    layout than the model (values), else "". The boundaries are not taken over with the ports: they are set by hand,
+    and a port wall also changes the margins of its side."""
+    def walls(boundary):
+        if not isinstance(boundary, (list, tuple)):
+            boundary = [boundary] * 6
+        return [side for side, value in zip(("xmin", "xmax", "ymin", "ymax", "zmin", "zmax"), boundary)
+                if str(value).upper() == "PORTWALL"]
+    if "boundary" not in new_values:
+        return ""
+    old, new = walls(values.get("boundary")), walls(new_values["boundary"])
+    parts = [text.format(", ".join(sides)) for text, sides in (
+        ("the file has a port wall at {} that this model doesn't have", [side for side in new if side not in old]),
+        ("this model has a port wall at {} that the file doesn't have", [side for side in old if side not in new]))
+        if sides]
+    return f"Check the boundaries on the Mesh tab: {', and '.join(parts)}." if parts else ""
 
 
 def newer_configs(script_path, gds_path, folders, suffix=".simcfg", application="setupEM"):

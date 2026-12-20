@@ -29,6 +29,9 @@ import re
 
 # file suffix of a settings file -> the application it belongs to
 CONFIG_APPS = {"simcfg": "setupEM", "tsimcfg": "setupThermal"}
+# the simulators that the settings files of an application can be for; a file names one only if it is for another
+# program's simulator ("simulator"), else "elmer_mode" tells Palace from Elmer
+APP_SIMULATORS = {"setupEM": ("palace", "elmer"), "setupThermal": ("elmer_thermal",)}
 
 
 def package_version():
@@ -45,6 +48,13 @@ def package_version():
 
 def add_version_argument(parser):
     parser.add_argument("--version", action="version", version=f"%(prog)s {package_version()}")
+
+
+def named_other_simulator(data, app_name):
+    """The simulator a settings file names that app_name doesn't have, "" if there is none. Such a file must not be
+    opened as if it were for Palace or Elmer: its stackup and settings are made for the other simulator."""
+    named = data.get("simulator") if isinstance(data, dict) else None
+    return named if isinstance(named, str) and named and named not in APP_SIMULATORS[app_name] else ""
 
 
 def config_file_error(path, app_name):
@@ -67,7 +77,8 @@ def config_file_error(path, app_name):
         return f"{path} cannot be read: {e}"
     application = data.get("application", "") if isinstance(data, dict) else ""
     if application == app_name:
-        return None
+        other = named_other_simulator(data, app_name)
+        return f"{path} is for the simulator {other}, which {app_name} doesn't support" if other else None
     if application in CONFIG_APPS.values():
         return f"{path} is a {application} settings file, open it with {application}"
     return f"{path} is not a {app_name} settings file (no \"application\": \"{app_name}\" in it)"

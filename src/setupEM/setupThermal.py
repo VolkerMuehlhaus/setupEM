@@ -1213,6 +1213,8 @@ class CreateModelTab(CreateModelTabBase):
         if not self.MainWindow.save_all_tabs():
             # a tab has shown what is wrong; a model from half-read input would e.g. lack a heat source or boundary
             return
+        if not self.MainWindow.check_config_on_disk("Create Model"):
+            return
 
         # a boundary without a target layer (the placeholder of a thermal export) has no height to mesh at
         missing_target = [o.source_layernum for o in thermal_objects.objects
@@ -1825,6 +1827,7 @@ class ThermalConductivityLegend(QWidget):
 
 class MainWindow(MainWindowBase):
     APP_NAME = APP_NAME
+    LAYOUT_OBJECTS = "heat sources with their powers, boundaries"
     MODEL_KIND = MODEL_KIND_THERMAL
     # IHP npn cells draw the silicon around each emitter on Activ.mask (1/20), not Activ: without it the heat
     # sources sit in oxide
@@ -1923,6 +1926,9 @@ class MainWindow(MainWindowBase):
     def apply_native_config_data(self, data):
         # update thermal objects, they are separate from the other internal data
         self.thermal_tab.update_thermalobjects_from_JSON (data.get("thermal", []))
+
+    def apply_layout_objects(self, data):
+        self.thermal_tab.update_thermalobjects_from_JSON(data.get("thermal", []))
 
     def apply_python_import_data(self, file_path):
         # read thermal object assignments in workflow syntax for gds2palace Python code;

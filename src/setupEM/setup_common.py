@@ -65,7 +65,9 @@ if __package__ in (None, ""):
     from script_probe import probe_script
     from config_update import (model_scripts, newer_configs, same_path, linked_scripts, model_settings_snapshot,
                                settings_differences, is_absolute_path, FILE_KEYS, relative_file_paths,
-                               portable_file_paths, own_stackup_path, STACKUP_DIR, PREVIOUS_STACKUP_DIR)
+                               portable_file_paths, own_stackup_path, STACKUP_DIR, PREVIOUS_STACKUP_DIR,
+                               LAYOUT_KEYS, join_path, file_differences, port_wall_note)
+    from cli_common import named_other_simulator
     from script_writer import (FILL_FACTOR_CORRECTION_SOLVERS, PALACE_LINEAR_SOLVER_SETTINGS, NO_GUI_EXPORT_LINE,
                                READ_DEFAULTS)
 else:
@@ -75,7 +77,9 @@ else:
     from .script_probe import probe_script
     from .config_update import (model_scripts, newer_configs, same_path, linked_scripts, model_settings_snapshot,
                                 settings_differences, is_absolute_path, FILE_KEYS, relative_file_paths,
-                                portable_file_paths, own_stackup_path, STACKUP_DIR, PREVIOUS_STACKUP_DIR)
+                                portable_file_paths, own_stackup_path, STACKUP_DIR, PREVIOUS_STACKUP_DIR,
+                                LAYOUT_KEYS, join_path, file_differences, port_wall_note)
+    from .cli_common import named_other_simulator
     from .script_writer import (FILL_FACTOR_CORRECTION_SOLVERS, PALACE_LINEAR_SOLVER_SETTINGS, NO_GUI_EXPORT_LINE,
                                 READ_DEFAULTS)
 
@@ -5140,6 +5144,7 @@ class MainWindowBase(QMainWindow):
     TAB_HEADER_COLORS = ["#FFCDD2", "#C8E6C9", "#BBDEFB", "#FFF9C4", "#D1C4E9"]
     # GDS datatypes read by default (the Preferences can change it); setupThermal adds IHP's Activ.mask (1/20)
     DEFAULT_PURPOSE = "0"
+    LAYOUT_OBJECTS = "ports"        # what a layout tool defines besides the files, for messages
 
     def __init__(self):
         super().__init__()
@@ -5666,6 +5671,12 @@ class MainWindowBase(QMainWindow):
                         data.get("application", "") in MODEL_KIND_APPS.values():
                     self._warn_wrong_app_file(file_path, data["application"])
                     return
+                other_simulator = named_other_simulator(data, self.APP_NAME)
+                if other_simulator:
+                    QMessageBox.warning(self, "Load Config",
+                                        f"{os.path.basename(file_path)} is for the simulator {other_simulator}, which "
+                                        f"{self.APP_NAME} doesn't support. The file was not opened.")
+                    return
                 if data.get("application", "") == self.APP_NAME and not quiet:
                     if __package__ in (None, ""):
                         from piece_set import is_set_file
@@ -6161,8 +6172,24 @@ class MainWindowBase(QMainWindow):
         settings file from base_dir), [] if none. The caller saves the tabs first if needed."""
         return []
 
+    def apply_layout_objects(self, data):
+        """Hook: the ports (setupEM) or the heat sources and boundaries (setupThermal) of data into their tab."""
+        raise NotImplementedError
+
     def apply_config_update(self, data, base_dir):
-        """Hook: take the layout part of data (ports, GDS file, stackup, cell, purpose) into the tabs."""
+        """Take the layout part of data (ports or heat sources, GDS file, stackup, cell and purpose) into the tabs;
+        everything else stays."""
+        self.save_all_tabs()        # what was just typed is shown again below
+        saved = data.get("saved_values") or {}
+        layout = {key: saved[key] for key in LAYOUT_KEYS if key in saved}
+        for key in ("GdsFile", "SubstrateFile"):
+            if layout.get(key):
+                layout[key] = join_path(base_dir, layout[key]).replace("\\", "/")
+        resolve_missing_file_paths(layout, base_dir)
+        self.saved_values.update(layout)
+        self.apply_layout_objects(data)
+        self.load_all_tabs()
+        self.save_all_tabs()
 
     def _update_script_from_config(self, file_path, data):
         """Take the layout part of a settings file into the script edited in place (written on Create Model or
@@ -6173,7 +6200,8 @@ class MainWindowBase(QMainWindow):
             self.show_preserve_preview(self.modeleditor_tab.model_edit)
         self.show_info_bar(f"Ports and layout settings taken from {os.path.basename(file_path)}. "
                            + ("Create Model or File > Save writes them into the script." if dirty
-                              else "The script already had them."))
+                              else "The script already had them.")
+                           + " " + port_wall_note(self.saved_values, data.get("saved_values") or {}))
 
     def _ask_update_script_from_config(self, file_path, data):
         """Loading a settings file while a script is edited in place: "update", "new" or "cancel"."""
@@ -6417,6 +6445,8 @@ class MainWindowBase(QMainWindow):
                 json.dump(struct, f, indent=4)
         except OSError:
             return None
+        if same_path(path, self._current_config_file() or ""):
+            self._remember_config_on_disk()         # written here, not by another program
         self._link_config_to_script(script_path, path)
         return path
 
@@ -6452,10 +6482,24 @@ class MainWindowBase(QMainWindow):
         clicked = box.clickedButton()
         return "script" if clicked is script_button else "config" if clicked is config_button else "cancel"
 
+    def _refresh_changed_config_notice(self):
+        """The settings file that is open was written again by another program, e.g. by the next export from the
+        layout tool, with other ports or layout settings: say so, with an Update button."""
+        data, differences = self._config_changes_on_disk()
+        if not differences or not self.info_bar.isHidden():
+            return
+        path = self._current_config_file()
+        self.show_info_bar(f"{os.path.basename(path)} was changed outside this window: other ports or layout settings "
+                           f"({len(differences)} difference(s)).", "Update from it",
+                           lambda: self._take_config_from_disk(path, data))
+
     def refresh_config_notice(self):
         """Edit-in-place mode: point out a settings file of the same layout that is newer than the script and has
         other ports or layout settings, with an Update button (info bar; only when it shows nothing else)."""
-        if self.script_model is None or not self.config_update_supported() or not self.info_bar.isHidden():
+        if self.script_model is None:
+            self._refresh_changed_config_notice()
+            return
+        if not self.config_update_supported() or not self.info_bar.isHidden():
             return
         gds = self.saved_values.get("GdsFile")
         script = self.script_model.path
@@ -6978,7 +7022,79 @@ class MainWindowBase(QMainWindow):
     def _mark_config_saved(self):
         """The tabs hold what the settings file holds (just loaded or saved): the baseline for unsaved changes."""
         self._config_baseline = self._config_fingerprint() if self._current_config_file() else None
+        self._remember_config_on_disk()
         self._update_in_place_menu()
+
+    # The file can change while it is open: a layout tool writes it again at every export, with the ports numbered
+    # anew. The window has the old ports then, and the layout file already is the new one.
+
+    @staticmethod
+    def _read_config(path):
+        """The content of a settings file, None if it can't be read."""
+        try:
+            with open(path, encoding="utf-8") as f:
+                data = json.load(f)
+        except (OSError, ValueError):
+            return None
+        return data if isinstance(data, dict) else None
+
+    def _remember_config_on_disk(self):
+        path = self._current_config_file()
+        self._config_on_disk = (path, self._read_config(path)) if path else None
+
+    def _config_changes_on_disk(self):
+        """(content, differences) of the settings file that is open, if another program has changed its ports, heat
+        sources or layout settings since it was loaded or saved here; else (None, [])."""
+        path, known = getattr(self, "_config_on_disk", None) or (None, None)
+        if known is None or not same_path(path, self._current_config_file() or ""):
+            return None, []
+        data = self._read_config(path)
+        if data is None or data.get("application") != self.APP_NAME:
+            return None, []
+        differences = file_differences(known, data, os.path.dirname(os.path.abspath(path)))
+        return (data, differences) if differences else (None, [])
+
+    def _take_config_from_disk(self, path, data):
+        self.apply_config_update(data, os.path.dirname(os.path.abspath(path)))
+        self._config_on_disk = (path, data)
+        note = port_wall_note(self.saved_values, data.get("saved_values") or {})
+        self.create_model_tab.log_area.appendPlainText(
+            f"Ports and layout settings taken from {shorten_path_for_display(path)}\n" + (note + "\n" if note else ""))
+        if note:
+            self.show_info_bar(note)
+
+    def check_config_on_disk(self, title):
+        """Before the settings file that is open is saved, and before a model is made of it: if another program has
+        changed its ports or layout settings, ask which ones hold. Returns False to stop."""
+        data, differences = self._config_changes_on_disk()
+        if not differences:
+            return True
+        path = self._current_config_file()
+        name = os.path.basename(path)
+        box = QMessageBox(self)
+        box.setWindowTitle(title)
+        box.setIcon(QMessageBox.Question)
+        box.setText(f"{name} was changed outside this window, for example by a new export of the layout:\n  "
+                    + "\n  ".join(differences[:8]) + ("\n  ..." if len(differences) > 8 else "") + "\n\n"
+                    f"Take them from the file: {self.LAYOUT_OBJECTS}, GDSII file, stackup, cell and purpose come from "
+                    f"{name}, everything else stays as it is in this window.\n\n"
+                    "Keep the ones of this window: they may not fit the layout file any more.")
+        take = box.addButton("Take them from the file", QMessageBox.AcceptRole)
+        keep = box.addButton("Keep the ones of this window", QMessageBox.ActionRole)
+        cancel = box.addButton(QMessageBox.Cancel)
+        box.setDefaultButton(take)
+        box.setEscapeButton(cancel)
+        box.exec()
+        clicked = box.clickedButton()
+        if clicked is take:
+            self.hide_info_bar()
+            self._take_config_from_disk(path, data)
+            return True
+        if clicked is keep:
+            self.hide_info_bar()
+            self._config_on_disk = (path, data)         # asked once for this change
+            return True
+        return False
 
     def config_has_unsaved_changes(self):
         if self._current_config_file() is None or getattr(self, "_config_baseline", None) is None:
@@ -6997,6 +7113,8 @@ class MainWindowBase(QMainWindow):
         model_script link or pieces). Returns True when written. A tab with invalid input says so (its warning) and
         keeps its last valid values, as Save Config always did."""
         self.save_all_tabs()
+        if same_path(filename, self._current_config_file() or "") and not self.check_config_on_disk("Save"):
+            return False
         data = {}
         if keep_other_keys and os.path.isfile(filename):
             try:
