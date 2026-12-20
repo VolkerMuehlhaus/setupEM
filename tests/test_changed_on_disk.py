@@ -11,6 +11,7 @@ import os
 import pytest
 from PySide6.QtWidgets import QMessageBox
 
+from setupEM.config_update import port_wall_note
 from test_port_walls import answer, app, close_window, gssg_gds, messages, open_window  # noqa: F401  (fixtures)
 from test_return_applies import open_window as open_any_window
 
@@ -114,6 +115,28 @@ def test_the_bar_offers_the_update(opened):
     assert port_numbers(window) == [1, 2]
     window.info_bar_button.click()
     assert port_numbers(window) == [1] and window.info_bar.isHidden()
+
+
+def test_port_walls_at_other_sides_are_said(opened):
+    window, path = opened
+    def new_export(data):
+        one_port(data)
+        data["saved_values"]["boundary"] = ["PORTWALL"] + ["ABC"] * 5
+    export(path, new_export)
+    window.refresh_config_notice()
+    window.info_bar_button.click()
+    text = "Check the boundaries on the Mesh tab: the file has a port wall at xmin that this model doesn't have."
+    assert window.info_bar_label.text() == text and not window.info_bar.isHidden()
+    assert text in window.create_model_tab.log_area.toPlainText()
+
+
+def test_port_wall_note():
+    walls = {"boundary": ["PORTWALL", "ABC", "PORTWALL", "ABC", "ABC", "ABC"]}
+    assert port_wall_note(walls, walls) == "" and port_wall_note(walls, {}) == ""
+    assert port_wall_note({"boundary": "ABC"}, {"boundary": ["ABC"] * 6}) == ""
+    assert port_wall_note({}, walls).endswith("the file has a port wall at xmin, ymin that this model doesn't have.")
+    assert port_wall_note(walls, {"boundary": ["ABC", "PORTWALL"] + ["ABC"] * 4}).endswith(
+        "at xmax that this model doesn't have, and this model has a port wall at xmin, ymin that the file doesn't have.")
 
 
 def test_heat_sources(monkeypatch, app, messages, tmp_path):

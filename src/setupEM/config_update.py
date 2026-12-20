@@ -35,7 +35,7 @@ import os
 import pathlib
 
 __all__ = ["LAYOUT_KEYS", "port_differences", "layout_differences", "newer_configs", "model_scripts",
-           "same_path", "linked_scripts", "objects_differences", "file_differences", "model_settings_snapshot", "settings_differences", "is_absolute_path",
+           "same_path", "linked_scripts", "objects_differences", "file_differences", "port_wall_note", "model_settings_snapshot", "settings_differences", "is_absolute_path",
            "join_path", "FILE_KEYS", "relative_file_paths", "portable_file_paths", "own_stackup_path"]
 
 
@@ -205,6 +205,25 @@ def file_differences(old_data, new_data, base_dir=""):
     return (port_differences(old_data.get("ports") or [], new_data.get("ports") or [])
             + objects_differences(old_data.get("thermal") or [], new_data.get("thermal") or [])
             + layout_differences(old_data.get("saved_values") or {}, new_data.get("saved_values") or {}, base_dir))
+
+
+def port_wall_note(values, new_values):
+    """A sentence for the user if a settings file (new_values: its saved_values) has its port walls at other sides of the
+    layout than the model (values), else "". The boundaries are not taken over with the ports: they are set by hand,
+    and a port wall also changes the margins of its side."""
+    def walls(boundary):
+        if not isinstance(boundary, (list, tuple)):
+            boundary = [boundary] * 6
+        return [side for side, value in zip(("xmin", "xmax", "ymin", "ymax", "zmin", "zmax"), boundary)
+                if str(value).upper() == "PORTWALL"]
+    if "boundary" not in new_values:
+        return ""
+    old, new = walls(values.get("boundary")), walls(new_values["boundary"])
+    parts = [text.format(", ".join(sides)) for text, sides in (
+        ("the file has a port wall at {} that this model doesn't have", [side for side in new if side not in old]),
+        ("this model has a port wall at {} that the file doesn't have", [side for side in old if side not in new]))
+        if sides]
+    return f"Check the boundaries on the Mesh tab: {', and '.join(parts)}." if parts else ""
 
 
 def newer_configs(script_path, gds_path, folders, suffix=".simcfg", application="setupEM"):
