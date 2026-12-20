@@ -3217,6 +3217,8 @@ class CreateModelTab(CreateModelTabBase):
         if simulation_ports.portcount > 0 or saved_values['preview_only']:
             # save settings on this page to internal data structure
             self.save_values()
+            if not self.target_folder_exists():
+                return
             # clear log
             self.log_area.clear()
 

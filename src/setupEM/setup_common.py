@@ -4144,8 +4144,10 @@ class CreateModelTabBase(QWidget):
         self.modelname_layout.addWidget(self.label1)
         self.modelname_edit = QLineEdit("")
         self.modelname_edit.setStyleSheet(EDIT_STYLE_OPTIONAL)
-        # install event filter, so we capture when edit looses focus
-        self.modelname_edit.editingFinished.connect(self.on_modelname_edit_done)
+        # Both fields are stored while the user types. Saving all tabs (Create Model, Ctrl+S) saves the Input Files
+        # tab first, and that loads this tab again: what was typed but not stored would be replaced by the old value.
+        self.targetdir_edit.textEdited.connect(self.save_values)
+        self.modelname_edit.textEdited.connect(self.save_values)
         self.modelname_layout.addWidget(self.modelname_edit)
         # Reserve the same width targetdir_btn ("Browse ...") occupies in the row
         # above, so modelname_edit's right edge lines up with targetdir_edit's -
@@ -4488,10 +4490,6 @@ class CreateModelTabBase(QWidget):
         self.script_group.setVisible(model is not None)
         self.file_group.setVisible(model is None)
 
-    def on_modelname_edit_done(self):
-        # Model name edit field has changed
-        self.MainWindow.saved_values['model_basename'] = self.modelname_edit.text()
-
     def on_stdout(self):
         data = self.process.readAllStandardOutput().data().decode()
         for line in data.splitlines():
@@ -4721,6 +4719,15 @@ class CreateModelTabBase(QWidget):
         saved_values['sim_path'] = self.targetdir_edit.text().replace('\\', '/')
 
         return True  # Tab change only possible when returning True
+
+    def target_folder_exists(self):
+        """False, with a message, if the target directory is not there: the script could not be written."""
+        folder = self.MainWindow.saved_values.get('sim_path', '')
+        if self.MainWindow.script_model is not None or not folder or os.path.isdir(folder):
+            return True
+        QMessageBox.warning(self, "Create Model", f"The target directory does not exist:\n\n{folder}\n\n"
+                            "Create it, or choose another one.")
+        return False
 
     def load_values(self):
         saved_values = self.MainWindow.saved_values

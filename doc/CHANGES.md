@@ -16,6 +16,12 @@ The main new features of the last months, with the version that brought them:
 
 Each dated section below lists the new features first, then changed behaviour, then fixes.
 
+# What's New - not released yet
+
+## Fixes
+
+**Create Model: a target directory just typed was ignored.** When you typed a target directory and pressed Create Model, Preview or Ctrl+S right away, setupEM went back to the old directory without a message, and the model was written there. Typed text is now always used, also for the model name. The same in setupThermal. If the directory does not exist, a message says so.
+
 # What's New - December 19, 2026 (setupEM 0.27.0)
 
 Needs gds2palace 0.17.1 or newer (it makes the Touchstone files, with the two fixes for ports of unequal size or impedance).
