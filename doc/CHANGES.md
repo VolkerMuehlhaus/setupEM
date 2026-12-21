@@ -24,7 +24,7 @@ Each dated section below lists the new features first, then changed behaviour, t
 
 **A stackup for other simulators.** A stackup can name the simulators it is made for (stackup format 4.0, `Simulators="palace elmer openems"`). If it doesn't name the one you chose, Palace or Elmer, a note under the stackup file says so. The model can still be created. Needs gds2palace 0.18.0.
 
-**Temperature coefficients in the Stackup Editor.** The Materials tab has a column **Temp. Coeff.** for Conductor and Resistor materials, with a dialog for TC1, TC2, the nominal temperature and the valid range (°C). Cells that don't apply to a material's type are grey. See [Materials tab](setupEM_userguide.md#materials-tab).
+**Temperature coefficients in the Stackup Editor.** The Materials tab has a column **Temp. Coeff.** for Conductor and Resistor materials, with a dialog for TC1, TC2, the nominal temperature and the valid range (°C). Cells that don't apply to a material's type are grey. **Thermal Cond.** and **Thermal Table** are now one column: type a number or a table name, or use **…** for values per direction; headers are on two lines, so the tab needs less width. See [Materials tab](setupEM_userguide.md#materials-tab).
 
 **Simulators in the Stackup Editor.** The File Description tab has checkboxes for the simulators a stackup is made for: Palace, Elmer, openEMS.
 
