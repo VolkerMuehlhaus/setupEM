@@ -551,6 +551,10 @@ Some materials conduct heat better along the wafer than through it, e.g. mold co
 
 <img src="./png/thermal_directions_dialog.png" alt="thermal conductivity per direction" width="400">
 
+**Temp. Coeff.** holds the temperature coefficients of a Conductor or Resistor material, as in SPICE: R(T) = R(TNom) · (1 + TC1 · ΔT + TC2 · ΔT²), with ΔT = T − TNom. Its **…** button opens a dialog for **TC1** (1/K), **TC2** (1/K², optional), **TNom**, the temperature at which Conductivity and Rs are given, and **TMin** .. **TMax**, the valid range of the data (all in °C). With TC1 or TC2, the three temperatures are needed; the dialog says what is missing. The cell shows a summary, e.g. `TC1 3.4e-3 · TNom 26.85 · -40..125 °C`. An EM model set up at another temperature uses them and warns outside TMin..TMax. Use values from your process documentation. The file is then saved with `schemaVersion="4.0"`.
+
+Cells that don't apply to a material's type are grey and can't be edited, e.g. Rs of a conductor, or the temperature coefficients of a dielectric. When you change the Type, the values that no longer apply are removed.
+
 ### Dielectric Stack tab
 
 Defines the vertical dielectric layer stack. Either the legacy stacking order (each dielectric's Thickness stacks it on the previous one) or Reference-relative positioning (a Dielectric names another Dielectric's top/bottom edge to sit against, with an offset) - see "[Converting between position formats](#converting-between-position-formats)". Read-only "(resulting)" columns show the resolved absolute Zmin/Zmax either way.
@@ -589,6 +593,8 @@ A free-text description stored as a `<!-- File description: ... -->` XML comment
 
 <img src="./png/filedescription1.png" alt="filedescription" width="750">
 
+Below the description, **Made for simulators** ticks the simulators the stackup is made for: Palace, Elmer, openEMS (`Simulators` on `<Stackup>`, stackup format 4.0). Setting up an EM model for a simulator that isn't ticked gives a warning; it still works. Leave all three empty if the file doesn't say.
+
 ### XML Preview tab
 
 A read-only, syntax-highlighted view of the file exactly as it will be saved - including the automatic `schemaVersion` bump and comment stamping this format uses when a file starts using Reference-relative positioning, Derived Layers, or Variables/expressions for the first time. It refreshes when you switch to it, and also right after Undo, New, Open, Import, or a format conversion. While the stackup has errors, it lists them instead of the XML.
@@ -597,7 +603,7 @@ A read-only, syntax-highlighted view of the file exactly as it will be saved - i
 
 ### Converting between position formats
 
-**Tools > Convert to Reference position format** rewrites an absolute-position stackup (Zmin/Zmax everywhere) to Reference-relative positioning in place - physical layer positions are unchanged, only how they're expressed in the file. The reverse, **Tools > Convert to legacy format**, resolves everything back to absolute positions and strips Reference/Variables/Derived Layers/Thermal Tables content that the legacy `schemaVersion="2.0"` format can't represent - you'll be asked to confirm, since this is lossy for those features.
+**Tools > Convert to Reference position format** rewrites an absolute-position stackup (Zmin/Zmax everywhere) to Reference-relative positioning in place - physical layer positions are unchanged, only how they're expressed in the file. The reverse, **Tools > Convert to legacy format**, resolves everything back to absolute positions and strips Reference/Variables/Derived Layers/Thermal Tables content, thermal-only layers, temperature coefficients and Simulators that the legacy `schemaVersion="2.0"` format can't represent - you'll be asked to confirm, since this is lossy for those features.
 
 Files using Reference-relative positioning or Derived Layers require `schemaVersion="3.0"` or newer; files using Variables/`"="`-expressions require `schemaVersion="3.1"`. The editor bumps this automatically and stamps a comment noting the minimum reader version needed, the first time you save a file that uses one of these features.
 
