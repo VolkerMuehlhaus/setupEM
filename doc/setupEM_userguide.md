@@ -128,7 +128,7 @@ The **Show stackup** button visualizes the chosen stackup and its material prope
 
 <img src="./png/showstackup3.png" alt="stackup" width="750">
 
-Note that stackup XML files for Palace/Elmer FEM simulation differ in some details (e.g. MIM modeling) from the XML used for the openEMS flow - each is optimized for its own solver. Using an openEMS stackup here can cause meshing errors; using this FEM stackup for openEMS can slow simulation down.
+Note that stackup XML files for Palace/Elmer FEM simulation differ in some details (e.g. MIM modeling) from the XML used for the openEMS flow - each is optimized for its own solver. Using an openEMS stackup here can cause meshing errors; using this FEM stackup for openEMS can slow simulation down. A stackup can name the simulators it is made for (`Simulators` in stackup format 3.3); if it doesn't name the one you chose, a note under the stackup file says so.
 
 ### The stackups that come with setupEM
 

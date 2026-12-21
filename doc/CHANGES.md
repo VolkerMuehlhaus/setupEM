@@ -22,6 +22,10 @@ Each dated section below lists the new features first, then changed behaviour, t
 
 **Layers for thermal models only.** In the Stackup Editor, a layer can now have the Type **thermal** (stackup format 3.3). setupThermal builds it as a body that can take a heat source; setupEM leaves it out, also in the Stackup Preview and the port layers. It can share its GDSII layer number with an EM layer: a thin film resistor can be a resistive sheet for EM and a body with a heat source for thermal simulations. The previews of setupThermal and the Stackup Editor mark it "thermal only". Needs gds2palace 0.18.0. See [Layers tab](setupEM_userguide.md#layers-tab).
 
+**A stackup for other simulators.** A stackup can name the simulators it is made for (stackup format 3.3, `Simulators="palace elmer openems"`). If it doesn't name the one you chose, Palace or Elmer, a note under the stackup file says so. The model can still be created. Needs gds2palace 0.18.0.
+
+**Stackup format 3.3 when saving.** The Stackup Editor writes format 3.3 when a file has thermal-only layers, temperature coefficients of materials (`TC1`, `TC2`) or names its simulators, with a comment that says which reader version is needed.
+
 ## Fixes
 
 **Create Model: a target directory just typed was ignored.** When you typed a target directory and pressed Create Model, Preview or Ctrl+S right away, setupEM went back to the old directory without a message, and the model was written there. Typed text is now always used, also for the model name. The same in setupThermal. If the directory does not exist, a message says so.

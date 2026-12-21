@@ -918,6 +918,12 @@ class FileInputTab(QWidget):
         self.XML_description_container.setLayout(self.XML_description_layout)
         self.XML_description_container.setVisible(False)
         self.XML_layout.addWidget(self.XML_description_container)
+        # a stackup that names the simulators it is made for (Simulators="...", stackup format 3.3) and not this one
+        self.XML_simulator_note = QLabel("")
+        self.XML_simulator_note.setWordWrap(True)
+        self.XML_simulator_note.setStyleSheet("color: #c05000;")
+        self.XML_simulator_note.setVisible(False)
+        self.XML_layout.addWidget(self.XML_simulator_note)
 
         # editable grid of the file's <Variable>s (if any) - lets a user override a
         # stackup Variable's value (e.g. total_thickness, air_thickness) from the GUI,
@@ -1089,6 +1095,15 @@ class FileInputTab(QWidget):
         measuring_doc.setPlainText(description)
         new_height = max(min_height, min(measuring_doc.size().height() + 6, max_height))
         self.XML_description_label.setFixedHeight(int(new_height))
+
+    def update_simulator_note(self, metals_list, simulator):
+        """The note under the stackup file if the stackup names the simulators it is made for (stackup format 3.3)
+           and the simulator is not one of them; hidden otherwise, also for simulator None."""
+        note = None
+        if simulator and metals_list is not None and hasattr(stackup_reader, "simulator_note"):
+            note = stackup_reader.simulator_note(metals_list, simulator)
+        self.XML_simulator_note.setText(note.replace("WARNING: t", "T", 1) if note else "")
+        self.XML_simulator_note.setVisible(bool(note))
 
     def update_purpose_hint(self, metals_list):
         """Next to the datatype field: which stackup layers have their own Datatype (gds2palace 0.13.0) and are
@@ -7429,6 +7444,7 @@ class MainWindowBase(QMainWindow):
             self.file_tab.update_XML_description(filename)
             self.file_tab.update_variable_overrides_grid(filename)
             self.file_tab.update_purpose_hint(metals_list)
+            self.file_tab.update_simulator_note(metals_list, self.stackup_simulator())
             # keep an open Stackup Preview popup in sync - it otherwise reads
             # this data only once at construction and would silently go stale
             # if the stackup is reloaded (e.g. a different model/settings file
@@ -7509,6 +7525,17 @@ class MainWindowBase(QMainWindow):
         """Hook: the stackup layers this kind of model has, as the window shows and offers them. All of them by
         default; setupEM leaves out the layers for thermal models only (Type="thermal")."""
         return metals_list
+
+    def stackup_simulator(self):
+        """Hook: the simulator a stackup's Simulators="..." is checked against ("palace", "elmer"), or None for no
+        check: thermal models are not named there."""
+        return None
+
+    def refresh_simulator_note(self):
+        """Check the loaded stackup again, e.g. after a switch between Palace and Elmer."""
+        file_tab = getattr(self, "file_tab", None)
+        if file_tab is not None and hasattr(file_tab, "update_simulator_note"):
+            file_tab.update_simulator_note(getattr(self, "metals_list", None), self.stackup_simulator())
 
     def refresh_source_layer_hints(self):
         """Hook: re-check GDS-layer-derived hints (missing-in-layout

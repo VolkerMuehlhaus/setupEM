@@ -127,3 +127,61 @@ def test_the_setupthermal_preview_marks_them_with_the_conductivity(tmp_path):
 def test_the_setupem_preview_has_no_thermal_layer(tmp_path):
     texts, tooltips = preview_texts(tmp_path, em=True)
     assert engine.THERMAL_ONLY_MARK not in texts and "HEAT_TFR" not in tooltips
+
+
+@pytest.mark.parametrize("change, feature", [
+    (lambda text: text.replace('<Material Name="TFR" Type="Resistor" Rs="25" />',
+                               '<Material Name="TFR" Type="Resistor" Rs="25" TC1="-1e-3" TNom="25" TMin="-40" TMax="125" />'),
+     "temperature coefficients"),
+    (lambda text: text.replace('<Stackup schemaVersion="3.1">', '<Stackup schemaVersion="3.1" Simulators="palace elmer">'),
+     "Simulators"),
+])
+def test_temperature_coefficients_and_simulators_need_format_3_3(tmp_path, change, feature):
+    text = change(STACKUP.format(schema="3.1", heat=""))
+    root = ET.fromstring(text, parser=stackup_writer._comment_preserving_parser())
+    assert stackup_writer.required_schema_version(root) == "3.3"
+    assert stackup_writer.validate_stackup(root) == []
+    saved_text = saved(tmp_path, root)
+    assert 'schemaVersion="3.3"' in saved_text
+    assert stamps(saved_text) == [f"<!-- Stackup format 3.3 features used ({feature}) require gds2palace "
+                                  "util_stackup_reader.py version 1.12.0 or newer -->"]
+
+
+def test_stamp_names_all_3_3_features(tmp_path):
+    text = STACKUP.format(schema="3.1", heat=HEAT_TFR).replace(
+        '<Stackup schemaVersion="3.1">', '<Stackup schemaVersion="3.1" Simulators="palace">')
+    saved_text = saved(tmp_path, ET.fromstring(text, parser=stackup_writer._comment_preserving_parser()))
+    assert "(thermal-only layers, Simulators)" in stamps(saved_text)[0]
+
+
+@pytest.fixture
+def em_window(monkeypatch):
+    from PySide6.QtWidgets import QApplication, QMessageBox
+    app = QApplication.instance() or QApplication([])
+    for name in ("information", "warning", "critical"):
+        monkeypatch.setattr(QMessageBox, name, staticmethod(lambda *a, **k: QMessageBox.Ok))
+    from setupEM import setupEM as module
+    monkeypatch.setattr(module, "get_preference", lambda app_name, key, default=None: default)
+    monkeypatch.setattr(module.MainWindow, "_add_recent_file", lambda *a: None)
+    window = module.open_main_window(module.parse_arguments([]))
+    yield window
+    window._script_dirty = False
+    window._config_baseline = None
+    window.close()
+    app.processEvents()
+
+
+def test_setupem_notes_a_stackup_for_other_simulators(tmp_path, em_window):
+    path = tmp_path / "stackup.xml"
+    path.write_text(STACKUP.format(schema="3.3", heat="").replace(
+        '<Stackup schemaVersion="3.3">', '<Stackup schemaVersion="3.3" Simulators="palace">'), encoding="utf-8")
+    window = em_window
+    window.setPalaceMode()
+    window.saved_values["SubstrateFile"] = str(path)
+    window.read_XML()
+    note = window.file_tab.XML_simulator_note
+    assert note.isHidden()
+    window.setElmerMode()
+    assert not note.isHidden() and "made for palace, not for elmer" in note.text()
+    window.setPalaceMode()
+    assert note.isHidden()
