@@ -918,7 +918,8 @@ class FileInputTab(QWidget):
         self.XML_description_container.setLayout(self.XML_description_layout)
         self.XML_description_container.setVisible(False)
         self.XML_layout.addWidget(self.XML_description_container)
-        # a stackup that names the simulators it is made for (Simulators="...", stackup format 4.0) and not this one
+        # a stackup that names the kinds of simulation it is made for (Simulators="FDTD FEM_EM FEM_thermal", stackup
+        # format 4.0) and not the one of this window
         self.XML_simulator_note = QLabel("")
         self.XML_simulator_note.setWordWrap(True)
         self.XML_simulator_note.setStyleSheet("color: #c05000;")
@@ -1097,8 +1098,8 @@ class FileInputTab(QWidget):
         self.XML_description_label.setFixedHeight(int(new_height))
 
     def update_simulator_note(self, metals_list, simulator):
-        """The note under the stackup file if the stackup names the simulators it is made for (stackup format 4.0)
-           and the simulator is not one of them; hidden otherwise, also for simulator None."""
+        """The note under the stackup file if the stackup names the kinds of simulation it is made for (stackup
+           format 4.0) and the one of this window is not among them; hidden otherwise, also for simulator None."""
         note = None
         if simulator and metals_list is not None and hasattr(stackup_reader, "simulator_note"):
             note = stackup_reader.simulator_note(metals_list, simulator)
@@ -7527,15 +7528,9 @@ class MainWindowBase(QMainWindow):
         return metals_list
 
     def stackup_simulator(self):
-        """Hook: the simulator a stackup's Simulators="..." is checked against ("palace", "elmer"), or None for no
-        check: thermal models are not named there."""
+        """Hook: the kind of simulation a stackup's Simulators="..." is checked against ("FEM_EM", "FEM_thermal"),
+        or None for no check."""
         return None
-
-    def refresh_simulator_note(self):
-        """Check the loaded stackup again, e.g. after a switch between Palace and Elmer."""
-        file_tab = getattr(self, "file_tab", None)
-        if file_tab is not None and hasattr(file_tab, "update_simulator_note"):
-            file_tab.update_simulator_note(getattr(self, "metals_list", None), self.stackup_simulator())
 
     def refresh_source_layer_hints(self):
         """Hook: re-check GDS-layer-derived hints (missing-in-layout

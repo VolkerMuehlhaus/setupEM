@@ -4095,7 +4095,6 @@ class MainWindow(MainWindowBase):
         self.PalaceMode = True
         self.ElmerMode  = False
         self.setWindowTitle(APP_NAME + ' Palace')
-        self.refresh_simulator_note()
         self.frequencies_tab.dump_group.setVisible(True)
         self.frequencies_tab.dump_group.setTitle("Optional list of fixed frequencies creating field dump data for visualization (Paraview files))")
         self.frequencies_tab.fdump_label.setVisible(True)
@@ -4117,7 +4116,6 @@ class MainWindow(MainWindowBase):
         self.PalaceMode = False
         self.ElmerMode  = True
         self.setWindowTitle(APP_NAME + ' Elmer')
-        self.refresh_simulator_note()
         # Elmer has no per-sample SaveStep like Palace - any fdump value turns on
         # field-dump output at every solved frequency, so it shows a plain on/off
         # checkbox here instead of Palace's per-frequency fdump list.
@@ -4315,7 +4313,7 @@ class MainWindow(MainWindowBase):
         self.ports_tab.update_layers(metals_list)
 
     def stackup_simulator(self):
-        return "elmer" if self.ElmerMode else "palace"
+        return "FEM_EM"                 # Palace and Elmer EM models alike
 
     def stackup_layers_for_this_model(self, metals_list):
         # layers for thermal models only (Type="thermal", stackup format 4.0) are not in EM models: not shown in the

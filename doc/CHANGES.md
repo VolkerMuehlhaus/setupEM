@@ -22,13 +22,13 @@ Each dated section below lists the new features first, then changed behaviour, t
 
 **Layers for thermal models only.** In the Stackup Editor, a layer can now have the Type **thermal** (stackup format 4.0). setupThermal builds it as a body that can take a heat source; setupEM leaves it out, also in the Stackup Preview and the port layers. It can share its GDSII layer number with an EM layer: a thin film resistor can be a resistive sheet for EM and a body with a heat source for thermal simulations. The previews of setupThermal and the Stackup Editor mark it "thermal only". Needs gds2palace 0.18.0. See [Layers tab](setupEM_userguide.md#layers-tab).
 
-**A stackup for other simulators.** A stackup can name the simulators it is made for (stackup format 4.0, `Simulators="palace elmer openems"`). If it doesn't name the one you chose, Palace or Elmer, a note under the stackup file says so. The model can still be created. Needs gds2palace 0.18.0.
+**A stackup for another kind of simulation.** A stackup can name the kinds of simulation it is made for (stackup format 4.0, `Simulators="FDTD FEM_EM FEM_thermal"`): FDTD, FEM for EM models, FEM for thermal models. If it doesn't name the kind of the window, FEM (EM) in setupEM, FEM (thermal) in setupThermal, a note under the stackup file says so. The model can still be created. Needs gds2palace 0.18.0.
 
 **Temperature coefficients in the Stackup Editor.** The Materials tab has a column **Temp. Coeff.** for Conductor and Resistor materials, with a dialog for TC1, TC2, the nominal temperature and the valid range (°C). Cells that don't apply to a material's type are grey. **Thermal Cond.** and **Thermal Table** are now one column: type a number or a table name, or use **…** for values per direction; headers are on two lines, so the tab needs less width. On the Layers tab, Priority now follows Datatype, and its headers are on two lines too. See [Materials tab](setupEM_userguide.md#materials-tab).
 
 **Thermal tables in °C.** On the Stackup Editor's Thermal Tables tab, each table has a **Temperature unit**, °C or K (stackup format 4.0). New tables are in °C; tables from older files stay in K. Changing the unit can convert the points, so the table keeps its meaning. See [Thermal Tables tab](setupEM_userguide.md#thermal-tables-tab).
 
-**Simulators in the Stackup Editor.** The File Description tab has checkboxes for the simulators a stackup is made for: Palace, Elmer, openEMS.
+**Simulators in the Stackup Editor.** The File Description tab has checkboxes for the kinds of simulation a stackup is made for: FDTD, FEM (EM), FEM (thermal).
 
 **Stackup format 4.0 when saving.** The Stackup Editor writes format 4.0 when a file has thermal-only layers, temperature coefficients of materials (`TC1`, `TC2`) or names its simulators, with a comment that says which reader version is needed. Tools > Convert to legacy format removes these.
 

@@ -133,7 +133,7 @@ def test_the_setupem_preview_has_no_thermal_layer(tmp_path):
     (lambda text: text.replace('<Material Name="TFR" Type="Resistor" Rs="25" />',
                                '<Material Name="TFR" Type="Resistor" Rs="25" TC1="-1e-3" TNom="25" TMin="-40" TMax="125" />'),
      "temperature coefficients"),
-    (lambda text: text.replace('<Stackup schemaVersion="3.1">', '<Stackup schemaVersion="3.1" Simulators="palace elmer">'),
+    (lambda text: text.replace('<Stackup schemaVersion="3.1">', '<Stackup schemaVersion="3.1" Simulators="FEM_EM FEM_thermal">'),
      "Simulators"),
 ])
 def test_temperature_coefficients_and_simulators_need_format_4_0(tmp_path, change, feature):
@@ -149,18 +149,20 @@ def test_temperature_coefficients_and_simulators_need_format_4_0(tmp_path, chang
 
 def test_stamp_names_all_4_0_features(tmp_path):
     text = STACKUP.format(schema="3.1", heat=HEAT_TFR).replace(
-        '<Stackup schemaVersion="3.1">', '<Stackup schemaVersion="3.1" Simulators="palace">')
+        '<Stackup schemaVersion="3.1">', '<Stackup schemaVersion="3.1" Simulators="FEM_EM">')
     saved_text = saved(tmp_path, ET.fromstring(text, parser=stackup_writer._comment_preserving_parser()))
     assert "(thermal-only layers, Simulators)" in stamps(saved_text)[0]
 
 
 @pytest.fixture
-def em_window(monkeypatch):
+def em_window(monkeypatch, request):
+    """A setupEM window, or with the parameter "setupThermal" a setupThermal window."""
     from PySide6.QtWidgets import QApplication, QMessageBox
     app = QApplication.instance() or QApplication([])
     for name in ("information", "warning", "critical"):
         monkeypatch.setattr(QMessageBox, name, staticmethod(lambda *a, **k: QMessageBox.Ok))
-    from setupEM import setupEM as module
+    import importlib
+    module = importlib.import_module("setupEM." + getattr(request, "param", "setupEM"))
     monkeypatch.setattr(module, "get_preference", lambda app_name, key, default=None: default)
     monkeypatch.setattr(module.MainWindow, "_add_recent_file", lambda *a: None)
     window = module.open_main_window(module.parse_arguments([]))
@@ -171,17 +173,27 @@ def em_window(monkeypatch):
     app.processEvents()
 
 
-def test_setupem_notes_a_stackup_for_other_simulators(tmp_path, em_window):
-    path = tmp_path / "stackup.xml"
+def read_stackup_made_for(window, tmp_path, simulators):
+    """The simulator note of the window after reading a stackup with Simulators="<simulators>"."""
+    path = tmp_path / f"stackup_{simulators.replace(' ', '_')}.xml"
     path.write_text(STACKUP.format(schema="4.0", heat="").replace(
-        '<Stackup schemaVersion="4.0">', '<Stackup schemaVersion="4.0" Simulators="palace">'), encoding="utf-8")
-    window = em_window
-    window.setPalaceMode()
+        '<Stackup schemaVersion="4.0">', f'<Stackup schemaVersion="4.0" Simulators="{simulators}">'), encoding="utf-8")
     window.saved_values["SubstrateFile"] = str(path)
     window.read_XML()
-    note = window.file_tab.XML_simulator_note
-    assert note.isHidden()
-    window.setElmerMode()
-    assert not note.isHidden() and "made for palace, not for elmer" in note.text()
-    window.setPalaceMode()
-    assert note.isHidden()
+    return window.file_tab.XML_simulator_note
+
+
+def test_setupem_notes_a_stackup_for_other_simulators(tmp_path, em_window):
+    window = em_window
+    for mode in (window.setPalaceMode, window.setElmerMode):         # both are FEM (EM)
+        mode()
+        assert read_stackup_made_for(window, tmp_path, "FEM_EM FEM_thermal").isHidden()
+        note = read_stackup_made_for(window, tmp_path, "FDTD FEM_thermal")
+        assert not note.isHidden() and "made for FDTD, FEM (thermal), not for FEM (EM) models" in note.text()
+
+
+@pytest.mark.parametrize("em_window", ["setupThermal"], indirect=True)
+def test_setupthermal_notes_a_stackup_made_for_em_only(tmp_path, em_window):
+    assert read_stackup_made_for(em_window, tmp_path, "FEM_thermal").isHidden()
+    note = read_stackup_made_for(em_window, tmp_path, "FDTD FEM_EM")
+    assert not note.isHidden() and "made for FDTD, FEM (EM), not for FEM (thermal) models" in note.text()

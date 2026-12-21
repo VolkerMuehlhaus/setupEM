@@ -593,7 +593,7 @@ A free-text description stored as a `<!-- File description: ... -->` XML comment
 
 <img src="./png/filedescription1.png" alt="filedescription" width="750">
 
-Below the description, **Made for simulators** ticks the simulators the stackup is made for: Palace, Elmer, openEMS (`Simulators` on `<Stackup>`, stackup format 4.0). Setting up an EM model for a simulator that isn't ticked gives a warning; it still works. Leave all three empty if the file doesn't say.
+Below the description, **Made for simulators** ticks the kinds of simulation the stackup is made for (`Simulators` on `<Stackup>`, stackup format 4.0): **FDTD** (openEMS), **FEM (EM)** (Palace, Elmer EM models) and **FEM (thermal)** (setupThermal). Setting up a model of a kind that isn't ticked gives a warning; it still works. Leave all three empty if the file doesn't say.
 
 ### XML Preview tab
 
