@@ -59,6 +59,7 @@ if __package__ in (None, ""):
         epsilon_to_color, default_stackup_dielectric_label, default_stackup_metal_label,
         next_available_source_layer, update_missing_layer_column, ensure_table_rows,
         get_preference, get_preference_bool, set_preference, clear_preferences,
+        TEMPERATURE_UNITS, TEMPERATURE_UNIT_PREFERENCE,
         eval_simple_python_expression, collect_module_level_constants,
         find_paraview_exe, FILL_FACTOR_CORRECTION_SOLVERS, PALACE_LINEAR_SOLVER_SETTINGS,
         GDS2PALACE_CONDUCTOR_MODELS, MODEL_KIND_EM,
@@ -80,6 +81,7 @@ else:
         epsilon_to_color, default_stackup_dielectric_label, default_stackup_metal_label,
         next_available_source_layer, update_missing_layer_column, ensure_table_rows,
         get_preference, get_preference_bool, set_preference, clear_preferences,
+        TEMPERATURE_UNITS, TEMPERATURE_UNIT_PREFERENCE,
         eval_simple_python_expression, collect_module_level_constants,
         find_paraview_exe, FILL_FACTOR_CORRECTION_SOLVERS, PALACE_LINEAR_SOLVER_SETTINGS,
         GDS2PALACE_CONDUCTOR_MODELS, MODEL_KIND_EM,
@@ -3806,6 +3808,30 @@ class PreferencesDialog(QDialog):
         create_form.addStretch()
         self.tabs.addTab(create_widget, "Viewer")
 
+        # ---------- Units tab ----------
+        units_widget = QWidget()
+        units_form = QVBoxLayout(units_widget)
+        units_form.setAlignment(Qt.AlignTop)
+        unit_row = QHBoxLayout()
+        unit_label = QLabel("Temperature unit")
+        unit_label.setFixedWidth(label_width)
+        unit_row.addWidget(unit_label)
+        self.temperature_unit_combo = QComboBox()
+        self.temperature_unit_combo.setStyleSheet(COMBO_STYLE_OPTIONAL)
+        for key, text in TEMPERATURE_UNITS:
+            self.temperature_unit_combo.addItem(text, key)
+        self.temperature_unit_combo.setCurrentIndex(
+            max(0, self.temperature_unit_combo.findData(MainWindow.temperature_unit())))
+        self.temperature_unit_combo.setToolTip(
+            "Unit of new thermal conductivity tables in the Stackup Editor. A table keeps its unit when this "
+            "changes (Temperature unit column of the Thermal Tables tab).")
+        unit_row.addWidget(self.temperature_unit_combo)
+        unit_row.addStretch()
+        units_form.addLayout(unit_row)
+        self._reset_targets.append((self.temperature_unit_combo, TEMPERATURE_UNIT_PREFERENCE, "C", "combo"))
+        units_form.addStretch()
+        self.tabs.addTab(units_widget, "Units")
+
         # ---------- Simplify GDS tab ----------
         simplify_widget = QWidget()
         simplify_form = QVBoxLayout(simplify_widget)
@@ -3951,6 +3977,7 @@ class PreferencesDialog(QDialog):
         set_preference(self.app_name, "enable_model_fit_button", self.enable_model_fit_checkbox.isChecked())
         set_preference(self.app_name, "enable_status_bar", self.enable_status_bar_checkbox.isChecked())
         set_preference(self.app_name, "viewer_3d", self.viewer_3d_combo.currentData())
+        set_preference(self.app_name, TEMPERATURE_UNIT_PREFERENCE, self.temperature_unit_combo.currentData())
         set_preference(self.app_name, "simplify_max_hole_area", self.simplify_max_hole_area_edit.text())
         set_preference(self.app_name, "simplify_fill_maxsize", self.simplify_fill_maxsize_edit.text())
         set_preference(self.app_name, "simplify_excluded_layers", self.simplify_excluded_layers_edit.text())

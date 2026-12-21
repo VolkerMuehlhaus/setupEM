@@ -185,6 +185,48 @@ def clear_preferences(app_name):
         settings.endGroup()
 
 
+# ---------- temperature unit of the GUI ----------
+# File > Preferences: temperatures are shown and typed in degC (default) or K. Only the windows use it: settings files
+# (*.tsimcfg), model scripts and result files stay in kelvin, so they mean the same with either preference.
+TEMPERATURE_UNIT_PREFERENCE = "temperature_unit"
+TEMPERATURE_UNITS = (("C", "\u00b0C"), ("K", "K"))     # (preference value, label)
+KELVIN_OFFSET = 273.15
+
+
+def temperature_unit_of(app_name):
+    """"C" or "K": the temperature unit the user chose for app_name's windows (default "C")."""
+    unit = str(get_preference(app_name, TEMPERATURE_UNIT_PREFERENCE, "C")).strip().upper()
+    return unit if unit in ("C", "K") else "C"
+
+
+def temperature_unit_label(unit):
+    return dict(TEMPERATURE_UNITS).get(unit, "K")
+
+
+def kelvin_to_unit(value_k, unit):
+    return float(value_k) - KELVIN_OFFSET if unit == "C" else float(value_k)
+
+
+def unit_to_kelvin(value, unit):
+    """A temperature in unit as kelvin, rounded to nm-K so 26.85 degC gives 300, not 300.00000000000006."""
+    return round(float(value) + KELVIN_OFFSET, 9) if unit == "C" else float(value)
+
+
+def format_temperature(value_k, unit):
+    """A temperature in kelvin as text in unit, without float noise: 298.15 K -> "25" in degC."""
+    return f"{round(kelvin_to_unit(value_k, unit), 6):.10g}"
+
+
+def convert_temperature_text(text, from_unit, to_unit):
+    """A typed temperature from one unit to the other; text that is not a number stays as it is."""
+    if from_unit == to_unit:
+        return text
+    try:
+        return format_temperature(unit_to_kelvin(text, from_unit), to_unit)
+    except (TypeError, ValueError):
+        return text
+
+
 def find_paraview_exe():
     """Locate a ParaView executable: PATH first, then (Windows only) the usual
     install locations under Program Files, newest version first. Returns None
@@ -7531,6 +7573,11 @@ class MainWindowBase(QMainWindow):
         """Hook: the kind of simulation a stackup's Simulators="..." is checked against ("FEM_EM", "FEM_thermal"),
         or None for no check."""
         return None
+
+    def temperature_unit(self):
+        """"C" or "K": the unit temperatures are shown and typed in (File > Preferences). The Stackup Editor uses it
+        for new thermal tables."""
+        return temperature_unit_of(self.APP_NAME)
 
     def refresh_source_layer_hints(self):
         """Hook: re-check GDS-layer-derived hints (missing-in-layout

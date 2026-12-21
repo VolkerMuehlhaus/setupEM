@@ -142,8 +142,16 @@ _SCREENSHOT_WINDOW_SIZE = (1280, 960)
 _CLICK_SLOP_PX = 6
 # Right-click this close to a marker (pixels) offers "Remove Marker N".
 _MARKER_HIT_PX = 12
-# Temperature readout of the markers: (combo text, key).
-_TEMP_UNITS = (("K", "K"), ("°C", "C"), ("ΔT to model min.", "dT"))
+# Unit of the temperature in the color scale, the color range and the markers: (combo text, key).
+_TEMP_UNITS = (("°C", "C"), ("K", "K"), ("ΔT to model min.", "dT"))
+_TEMP_UNIT_KEYS = tuple(key for _, key in _TEMP_UNITS)
+
+
+def _preferred_temperature_unit(main_window):
+    """The temperature unit of the calling window's preferences ("C" or "K"), °C without one."""
+    preference = getattr(main_window, "temperature_unit", None)
+    unit = preference() if callable(preference) else None
+    return unit if unit in _TEMP_UNIT_KEYS else "C"
 # Marker dots: a dark ring around a bright dot, drawn over the model.
 _MARKER_DOT_STYLE = ((13, (0.0, 0.0, 0.0)), (9, (1.0, 0.0, 1.0)))
 
@@ -768,9 +776,14 @@ def _array_unit(array_name, source):
     return THERMAL_ARRAY_UNITS.get(array_name.strip().lower(), "")
 
 
-def _with_unit(array_name, source):
-    """"temperature grad [K/m]", or the plain name where the unit is not known."""
+def _with_unit(array_name, source, temperature_unit="K"):
+    """"temperature grad [K/m]", or the plain name where the unit is not known. An Elmer thermal temperature in
+    temperature_unit: "temperature [°C]", "temperature [K]" or "temperature ΔT [K]" (dT)."""
     unit = _array_unit(array_name, source)
+    if unit and source == _ELMER_THERMAL and is_temperature_array(array_name):
+        if temperature_unit == "dT":
+            return f"{array_name} ΔT [K]"
+        unit = "°C" if temperature_unit == "C" else "K"
     return f"{array_name} [{unit}]" if unit else array_name
 
 
@@ -875,13 +888,27 @@ class _ArrayCombo(QComboBox):
     """The Field choice: shows each array with its unit ("temperature grad [K/m]"), but currentText() and
     setCurrentText() work with the plain array name, which is what the rest of the viewer uses as the key."""
 
-    def __init__(self, source_getter, parent=None):
+    def __init__(self, source_getter, parent=None, temperature_unit_getter=None):
         super().__init__(parent)
         self._source_getter = source_getter
+        self._temperature_unit_getter = temperature_unit_getter or (lambda: "K")
+
+    def _label(self, name):
+        return _with_unit(name, self._source_getter(), self._temperature_unit_getter())
 
     def addItems(self, names):
         for name in names:
-            self.addItem(_with_unit(name, self._source_getter()), name)
+            self.addItem(self._label(name), name)
+
+    def refresh_labels(self):
+        """After a change of the temperature unit: the temperature shows the new one. Only the text changes, not
+        the field: no signal, so a typed color range stays."""
+        blocked = self.blockSignals(True)
+        try:
+            for index in range(self.count()):
+                self.setItemText(index, self._label(self.itemData(index)))
+        finally:
+            self.blockSignals(blocked)
 
     def currentText(self):
         name = self.currentData()
@@ -907,7 +934,9 @@ class FieldViewerWindow(QDialog):
     is labeled) - with a single axis-aligned clip plane and a field/array
     picker."""
 
-    def __init__(self, MainWindow, file_paths, source, off_screen=False):
+    def __init__(self, MainWindow, file_paths, source, off_screen=False, temperature_unit=None):
+        """temperature_unit: "C", "K" or "dT" for Elmer thermal results; default: the calling window's
+        preference, else °C. The result files stay in kelvin."""
         super().__init__()
         self.setAttribute(Qt.WA_DeleteOnClose)
         self.MainWindow = MainWindow
@@ -1059,7 +1088,9 @@ class FieldViewerWindow(QDialog):
         self._markers = []
         self._next_marker_id = 1
         self._marker_actors = []
-        self._temp_unit = "K"
+        self._temp_unit = (temperature_unit if temperature_unit in _TEMP_UNIT_KEYS
+                           else _preferred_temperature_unit(MainWindow))
+        self._clim_offset = 0.0     # the temperature offset the Min/Max fields are shown with, see _temperature_offset()
         self._model_min_cache = (None, None)
         self.marker_table = None  # stays None off-screen (no marker panel)
 
@@ -1295,11 +1326,26 @@ class FieldViewerWindow(QDialog):
 
         field_group = QGroupBox("Field")
         field_layout = QVBoxLayout()
-        self.array_combo = _ArrayCombo(lambda: self.source)
+        self.array_combo = _ArrayCombo(lambda: self.source, temperature_unit_getter=lambda: self._temp_unit)
         self.array_combo.currentTextChanged.connect(self._on_array_changed)
         # user selection only (not programmatic changes): remembered as the preferred field type
         self.array_combo.textActivated.connect(self._remember_field_choice)
         field_layout.addWidget(self.array_combo)
+        # temperature (Elmer thermal) only: the unit of the color scale, the color range and the markers
+        self.temp_unit_row = QWidget()
+        temp_unit_layout = QHBoxLayout(self.temp_unit_row)
+        temp_unit_layout.setContentsMargins(0, 0, 0, 0)
+        temp_unit_layout.addWidget(QLabel("Unit:"))
+        self.temp_unit_combo = QComboBox()
+        for text, key in _TEMP_UNITS:
+            self.temp_unit_combo.addItem(text, key)
+        self.temp_unit_combo.setCurrentIndex(_TEMP_UNIT_KEYS.index(self._temp_unit))
+        self.temp_unit_combo.setToolTip(
+            "Temperature in degrees Celsius, in kelvin, or as the rise above the lowest temperature of the model "
+            "(ΔT, in K): for the color scale, the color range and the markers. The result files are in kelvin.")
+        self.temp_unit_combo.currentIndexChanged.connect(self._on_temp_unit_changed)
+        temp_unit_layout.addWidget(self.temp_unit_combo, 1)
+        field_layout.addWidget(self.temp_unit_row)
         self.log_scale_cb = QCheckBox("Log color scale")
         self.log_scale_cb.toggled.connect(self._on_log_scale_toggled)
         self.log_scale_cb.clicked.connect(self._remember_field_choice)
@@ -1531,14 +1577,6 @@ class FieldViewerWindow(QDialog):
         header = QHBoxLayout()
         header.addWidget(QLabel("Markers"))
         header.addStretch()
-        self.temp_unit_combo = QComboBox()
-        for text, key in _TEMP_UNITS:
-            self.temp_unit_combo.addItem(text, key)
-        self.temp_unit_combo.setToolTip(
-            "Temperature in kelvin, in degrees Celsius, or as the rise above the "
-            "lowest temperature of the model (ΔT, in K)")
-        self.temp_unit_combo.currentIndexChanged.connect(self._on_temp_unit_changed)
-        header.addWidget(self.temp_unit_combo)
         layout.addLayout(header)
         self.marker_table = QTableWidget(0, 5)
         self.marker_table.verticalHeader().setVisible(False)
@@ -1638,8 +1676,35 @@ class FieldViewerWindow(QDialog):
         return self.source == _ELMER_THERMAL and is_temperature_array(self.array_combo.currentText())
 
     def _on_temp_unit_changed(self, _index=None):
-        self._temp_unit = self.temp_unit_combo.currentData() or "K"
+        self._temp_unit = self.temp_unit_combo.currentData() or "C"
+        # the Min/Max fields keep the same temperatures, shown in the new unit
+        offset = self._temperature_offset()
+        for edit in (self.clim_min_edit, self.clim_max_edit):
+            try:
+                value = float(edit.text())
+            except ValueError:
+                continue
+            edit.setText(f"{value + self._clim_offset - offset:.6g}")
+        self._clim_offset = offset
+        self.array_combo.refresh_labels()
         self._markers_changed()
+        self._schedule_redraw()
+
+    def _temperature_offset(self):
+        """What is subtracted from the selected array to show it: 273.15 for a temperature in °C, the lowest
+        temperature of the model for ΔT, else 0 (kelvin, and every other array)."""
+        if not self._is_temperature():
+            return 0.0
+        if self._temp_unit == "C":
+            return 273.15
+        if self._temp_unit == "dT":
+            return self._model_min() or 0.0
+        return 0.0
+
+    def _color_title(self, array_name):
+        """Title of the color scale: the array with its unit, a temperature in the chosen unit, as in the
+        Field list."""
+        return _with_unit(array_name, self.source, self._temp_unit)
 
     def _model_min(self):
         """Lowest value of the selected field in the whole model (this file / cycle)."""
@@ -1784,7 +1849,6 @@ class FieldViewerWindow(QDialog):
         if self.marker_table is None:
             return
         table = self.marker_table
-        self.temp_unit_combo.setVisible(self._is_temperature())
         table.setHorizontalHeaderLabels(["#", self._value_header(), "x [µm]", "y [µm]", "z [µm]"])
         table.setRowCount(len(self._markers))
         scale_um = _POSITION_SCALE_TO_UM.get(self.source, 1.0)
@@ -2231,6 +2295,7 @@ class FieldViewerWindow(QDialog):
             elif self.log_scale_cb.isChecked():
                 self._reset_clim_max()
             self._update_vector_checkbox_state()
+            self._update_temp_unit_row()
             return
 
         default_array, default_cmap, default_log_scale = _pick_default_array(self._full_mesh, self.source)
@@ -2248,6 +2313,7 @@ class FieldViewerWindow(QDialog):
             # checkbox_state() get called.
             self._reset_clim_range()
             self._update_vector_checkbox_state()
+            self._update_temp_unit_row()
 
     # ---------- Axis / clip plane ----------
 
@@ -2528,7 +2594,12 @@ class FieldViewerWindow(QDialog):
         self._refresh_marker_values()
         self._reset_clim_range()
         self._update_vector_checkbox_state()
+        self._update_temp_unit_row()
         self._schedule_redraw()
+
+    def _update_temp_unit_row(self):
+        """The temperature unit choice only while a temperature is shown."""
+        self.temp_unit_row.setVisible(self._is_temperature())
 
     def _update_vector_checkbox_state(self):
         """Enable "Show arrows" only when the currently selected Field array is
@@ -2587,8 +2658,9 @@ class FieldViewerWindow(QDialog):
             self.clim_min_edit.setText("")
             self.clim_max_edit.setText("")
             return
-        self.clim_min_edit.setText(f"{magnitudes.min():.6g}")
-        self.clim_max_edit.setText(f"{magnitudes.max():.6g}")
+        self._clim_offset = self._temperature_offset()
+        self.clim_min_edit.setText(f"{magnitudes.min() - self._clim_offset:.6g}")
+        self.clim_max_edit.setText(f"{magnitudes.max() - self._clim_offset:.6g}")
 
     def _reset_clim_max(self):
         """Set only Max to the selected array's data maximum - a log scale's
@@ -2598,7 +2670,10 @@ class FieldViewerWindow(QDialog):
             return
         magnitudes = _array_magnitudes(self._full_mesh[array_name])
         if magnitudes.size:
-            self.clim_max_edit.setText(f"{magnitudes.max():.6g}")
+            if self._clim_offset != self._temperature_offset():
+                self._reset_clim_range()                    # Min in the same unit too
+                return
+            self.clim_max_edit.setText(f"{magnitudes.max() - self._clim_offset:.6g}")
 
     def _on_clim_reset_clicked(self):
         self._reset_clim_range()
@@ -2928,6 +3003,12 @@ class FieldViewerWindow(QDialog):
 
         if array_name and array_name in display_mesh.point_data:
             magnitudes = _array_magnitudes(display_mesh[array_name])
+            offset = self._temperature_offset()
+            if offset:
+                # a temperature in °C or as ΔT: drawn from a converted copy, the loaded mesh stays in kelvin
+                magnitudes = magnitudes - offset
+                render_mesh = render_mesh.copy(deep=False)
+                render_mesh.point_data[array_name] = np.asarray(render_mesh.point_data[array_name]) - offset
             clim = self._get_clim()
             # log_scale needs strictly-positive data (log of <=0 is undefined) - a
             # multi-component array (e.g. E_real) gets VTK-default-magnitude
@@ -2944,7 +3025,7 @@ class FieldViewerWindow(QDialog):
                 show_edges=show_edges, edge_color=self._edge_color,
                 log_scale=use_log, clim=clim, opacity=opacity,
                 show_scalar_bar=self.show_legend_cb.isChecked(),
-                scalar_bar_args={"title": _with_unit(array_name, self.source), "color": self._legend_text_color},
+                scalar_bar_args={"title": self._color_title(array_name), "color": self._legend_text_color},
                 reset_camera=False,
             )
         else:
@@ -2983,8 +3064,8 @@ class FieldViewerWindow(QDialog):
 class _StandaloneMainWindow:
     """Minimal stand-in for the real setupEM/setupThermal MainWindow, used only
     when this module is run on its own. FieldViewerWindow only needs a MainWindow
-    argument for parity with ResultViewerWindow's constructor shape - it doesn't
-    actually read anything off it today."""
+    argument for parity with ResultViewerWindow's constructor shape; it only asks
+    a real one for its temperature_unit() preference. Without it: °C, or --temp-unit."""
     APP_NAME = "Field Viewer"
 
 
@@ -2999,6 +3080,10 @@ def main():
                               "in, instead of passing file_path directly")
     parser.add_argument("--source", choices=[_PALACE, _ELMER_EM, _ELMER_THERMAL], default=_PALACE,
                          help="which default array/colormap preset to use (default: palace)")
+    parser.add_argument("--temp-unit", choices=list(_TEMP_UNIT_KEYS), default="C",
+                         help="unit of an Elmer thermal temperature in the color scale and the markers: C (degrees "
+                              "Celsius, default), K (kelvin) or dT (rise above the lowest temperature of the "
+                              "model, in K). The result files are in kelvin.")
     parser.add_argument("--cycle", type=int,
                          help="1-based index of which solved cycle to display, for a "
                               "multi-frequency Palace fdump .pvd with more than one "
@@ -3139,7 +3224,7 @@ def main():
         app.setStyle(QStyleFactory.create("Windows"))
 
     window = FieldViewerWindow(_StandaloneMainWindow(), file_paths, args.source,
-                                off_screen=bool(args.screenshot))
+                                off_screen=bool(args.screenshot), temperature_unit=args.temp_unit)
 
     def close_and_exit(code):
         # The window is deleted here, before the application: left to Qt's own cleanup at exit, a finished
