@@ -4318,7 +4318,7 @@ class MainWindow(MainWindowBase):
         return "elmer" if self.ElmerMode else "palace"
 
     def stackup_layers_for_this_model(self, metals_list):
-        # layers for thermal models only (Type="thermal", stackup format 3.3) are not in EM models: not shown in the
+        # layers for thermal models only (Type="thermal", stackup format 4.0) are not in EM models: not shown in the
         # Stackup Preview, not offered for ports. Older gds2palace versions don't know them.
         without = getattr(metals_list, "without_thermal_layers", None)
         return without() if without is not None else metals_list

@@ -1,5 +1,5 @@
-"""Layers for thermal models only (<Layer Type="thermal">, stackup format 3.3): the Stackup Editor offers the type and
-writes schemaVersion 3.3 with a stamp comment; setupEM leaves such layers out (Stackup Preview, port layers), while
+"""Layers for thermal models only (<Layer Type="thermal">, stackup format 4.0): the Stackup Editor offers the type and
+writes schemaVersion 4.0 with a stamp comment; setupEM leaves such layers out (Stackup Preview, port layers), while
 setupThermal and the Stackup Editor show them marked "thermal only".
 
     python -m pytest tests/test_thermal_only_layers.py
@@ -57,13 +57,13 @@ def test_the_editor_offers_the_type():
     assert "thermal" in stackup_writer.VALID_LAYER_TYPES
 
 
-def test_a_thermal_layer_needs_format_3_3(tmp_path):
+def test_a_thermal_layer_needs_format_4_0(tmp_path):
     root = tree()
-    assert stackup_writer.required_schema_version(root) == "3.3"
+    assert stackup_writer.required_schema_version(root) == "4.0"
     assert stackup_writer.validate_stackup(root) == []
     text = saved(tmp_path, root)
-    assert 'schemaVersion="3.3"' in text
-    assert stamps(text) == ["<!-- Stackup format 3.3 features used (thermal-only layers) require gds2palace "
+    assert 'schemaVersion="4.0"' in text
+    assert stamps(text) == ["<!-- Stackup format 4.0 features used (thermal-only layers) require gds2palace "
                             "util_stackup_reader.py version 1.12.0 or newer -->"]
 
 
@@ -73,7 +73,7 @@ def test_without_a_thermal_layer_the_stamp_goes_and_the_version_stays(tmp_path):
                          parser=stackup_writer._comment_preserving_parser())
     assert "HEAT_TFR" not in ET.tostring(root, encoding="unicode")
     text = saved(tmp_path, root)
-    assert 'schemaVersion="3.3"' in text and stamps(text) == []
+    assert 'schemaVersion="4.0"' in text and stamps(text) == []
 
 
 def test_pec_is_allowed_on_a_thermal_layer():
@@ -83,7 +83,7 @@ def test_pec_is_allowed_on_a_thermal_layer():
 
 def layers(tmp_path):
     path = tmp_path / "stackup.xml"
-    path.write_text(STACKUP.format(schema="3.3", heat=HEAT_TFR), encoding="utf-8")
+    path.write_text(STACKUP.format(schema="4.0", heat=HEAT_TFR), encoding="utf-8")
     return stackup_reader.read_substrate(str(path))
 
 
@@ -136,18 +136,18 @@ def test_the_setupem_preview_has_no_thermal_layer(tmp_path):
     (lambda text: text.replace('<Stackup schemaVersion="3.1">', '<Stackup schemaVersion="3.1" Simulators="palace elmer">'),
      "Simulators"),
 ])
-def test_temperature_coefficients_and_simulators_need_format_3_3(tmp_path, change, feature):
+def test_temperature_coefficients_and_simulators_need_format_4_0(tmp_path, change, feature):
     text = change(STACKUP.format(schema="3.1", heat=""))
     root = ET.fromstring(text, parser=stackup_writer._comment_preserving_parser())
-    assert stackup_writer.required_schema_version(root) == "3.3"
+    assert stackup_writer.required_schema_version(root) == "4.0"
     assert stackup_writer.validate_stackup(root) == []
     saved_text = saved(tmp_path, root)
-    assert 'schemaVersion="3.3"' in saved_text
-    assert stamps(saved_text) == [f"<!-- Stackup format 3.3 features used ({feature}) require gds2palace "
+    assert 'schemaVersion="4.0"' in saved_text
+    assert stamps(saved_text) == [f"<!-- Stackup format 4.0 features used ({feature}) require gds2palace "
                                   "util_stackup_reader.py version 1.12.0 or newer -->"]
 
 
-def test_stamp_names_all_3_3_features(tmp_path):
+def test_stamp_names_all_4_0_features(tmp_path):
     text = STACKUP.format(schema="3.1", heat=HEAT_TFR).replace(
         '<Stackup schemaVersion="3.1">', '<Stackup schemaVersion="3.1" Simulators="palace">')
     saved_text = saved(tmp_path, ET.fromstring(text, parser=stackup_writer._comment_preserving_parser()))
@@ -173,8 +173,8 @@ def em_window(monkeypatch):
 
 def test_setupem_notes_a_stackup_for_other_simulators(tmp_path, em_window):
     path = tmp_path / "stackup.xml"
-    path.write_text(STACKUP.format(schema="3.3", heat="").replace(
-        '<Stackup schemaVersion="3.3">', '<Stackup schemaVersion="3.3" Simulators="palace">'), encoding="utf-8")
+    path.write_text(STACKUP.format(schema="4.0", heat="").replace(
+        '<Stackup schemaVersion="4.0">', '<Stackup schemaVersion="4.0" Simulators="palace">'), encoding="utf-8")
     window = em_window
     window.setPalaceMode()
     window.saved_values["SubstrateFile"] = str(path)

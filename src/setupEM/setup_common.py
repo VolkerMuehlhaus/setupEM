@@ -918,7 +918,7 @@ class FileInputTab(QWidget):
         self.XML_description_container.setLayout(self.XML_description_layout)
         self.XML_description_container.setVisible(False)
         self.XML_layout.addWidget(self.XML_description_container)
-        # a stackup that names the simulators it is made for (Simulators="...", stackup format 3.3) and not this one
+        # a stackup that names the simulators it is made for (Simulators="...", stackup format 4.0) and not this one
         self.XML_simulator_note = QLabel("")
         self.XML_simulator_note.setWordWrap(True)
         self.XML_simulator_note.setStyleSheet("color: #c05000;")
@@ -1097,7 +1097,7 @@ class FileInputTab(QWidget):
         self.XML_description_label.setFixedHeight(int(new_height))
 
     def update_simulator_note(self, metals_list, simulator):
-        """The note under the stackup file if the stackup names the simulators it is made for (stackup format 3.3)
+        """The note under the stackup file if the stackup names the simulators it is made for (stackup format 4.0)
            and the simulator is not one of them; hidden otherwise, also for simulator None."""
         note = None
         if simulator and metals_list is not None and hasattr(stackup_reader, "simulator_note"):
@@ -1511,7 +1511,7 @@ def default_stackup_dielectric_label(dielectric, material):
     return material_string
 
 
-# the mark of a layer for thermal models only (Type="thermal", stackup format 3.3) in the Stackup Preview
+# the mark of a layer for thermal models only (Type="thermal", stackup format 4.0) in the Stackup Preview
 THERMAL_ONLY_MARK = "thermal only"
 
 
