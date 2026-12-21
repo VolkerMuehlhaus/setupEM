@@ -565,6 +565,8 @@ Defines the drawn metal/via layers: GDSII layer number, material, and Zmin/Zmax 
 
 The optional **Datatype** column names the GDS datatype a layer is read from. Leave it empty for technologies with one layer number per layer, such as IHP SG13G2: the layer is then read from the datatype set on the Input Files tab, normally 0. With a Datatype, two layers can share one GDSII layer number, e.g. a metal and its keepout. The Input Files tab then says which layers take their datatype from the stackup.
 
+The Type **thermal** is for a layer that only thermal models have (stackup format 3.3): setupThermal builds it as a body that can take a heat source, setupEM leaves it out. It can share its GDSII layer number with an EM layer, e.g. a thin film resistor that is a resistive sheet for EM and a body with a heat source for thermal simulations. The Stackup Preview of setupThermal and of the Stackup Editor marks such a layer "thermal only"; setupEM's preview doesn't show it, and setupEM doesn't offer it for ports. See "Thermal-only layers" in [`XML_stackup_format.md`](https://github.com/VolkerMuehlhaus/gds2palace_ihp_sg13g2/blob/main/doc/XML_stackup_format/XML_stackup_format.md).
+
 <img src="./png/layers1.png" alt="layers" width="750">
 
 ### Derived Layers tab

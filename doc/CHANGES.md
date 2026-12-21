@@ -18,6 +18,10 @@ Each dated section below lists the new features first, then changed behaviour, t
 
 # What's New - not released yet
 
+## New
+
+**Layers for thermal models only.** In the Stackup Editor, a layer can now have the Type **thermal** (stackup format 3.3). setupThermal builds it as a body that can take a heat source; setupEM leaves it out, also in the Stackup Preview and the port layers. It can share its GDSII layer number with an EM layer: a thin film resistor can be a resistive sheet for EM and a body with a heat source for thermal simulations. The previews of setupThermal and the Stackup Editor mark it "thermal only". Needs gds2palace 0.18.0. See [Layers tab](setupEM_userguide.md#layers-tab).
+
 ## Fixes
 
 **Create Model: a target directory just typed was ignored.** When you typed a target directory and pressed Create Model, Preview or Ctrl+S right away, setupEM went back to the old directory without a message, and the model was written there. Typed text is now always used, also for the model name. The same in setupThermal. If the directory does not exist, a message says so.
