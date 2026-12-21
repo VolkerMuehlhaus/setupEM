@@ -1864,8 +1864,8 @@ def compute_stackup_layout(materials_list, dielectrics_list, metals_list, width,
     for dielectric in dielectrics_source:
         for metal in dielectric.metals_inside:
             holders_by_metal.setdefault(id(metal), []).append(dielectric)
-    # only the layers of metals_list are drawn: setupEM leaves out the layers for thermal models only, which the
-    # dielectrics still hold
+    # only the layers of metals_list are drawn: an EM window leaves out the layers for thermal models only,
+    # which the dielectrics still hold
     listed_ids = {id(metal) for metal in metals_list.metals}
 
     def planar_metals_shown(dielectric):
