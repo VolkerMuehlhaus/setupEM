@@ -26,11 +26,15 @@ Each dated section below lists the new features first, then changed behaviour, t
 
 **Temperature coefficients in the Stackup Editor.** The Materials tab has a column **Temp. Coeff.** for Conductor and Resistor materials, with a dialog for TC1, TC2, the nominal temperature and the valid range (°C). Cells that don't apply to a material's type are grey. **Thermal Cond.** and **Thermal Table** are now one column: type a number or a table name, or use **…** for values per direction; headers are on two lines, so the tab needs less width. On the Layers tab, Priority now follows Datatype, and its headers are on two lines too. See [Materials tab](setupEM_userguide.md#materials-tab).
 
+**Thermal tables in °C.** On the Stackup Editor's Thermal Tables tab, each table has a **Temperature unit**, °C or K (stackup format 4.0). New tables are in °C; tables from older files stay in K. Changing the unit can convert the points, so the table keeps its meaning. See [Thermal Tables tab](setupEM_userguide.md#thermal-tables-tab).
+
 **Simulators in the Stackup Editor.** The File Description tab has checkboxes for the simulators a stackup is made for: Palace, Elmer, openEMS.
 
 **Stackup format 4.0 when saving.** The Stackup Editor writes format 4.0 when a file has thermal-only layers, temperature coefficients of materials (`TC1`, `TC2`) or names its simulators, with a comment that says which reader version is needed. Tools > Convert to legacy format removes these.
 
 ## Fixes
+
+**Stackup Editor: points of a thermal table were not sorted on save.** The Thermal Tables tab promised that the points are sorted by temperature when the file is saved, but an unsorted table was saved in a mixed-up order. Results were not affected: gds2palace sorts the points when it reads them.
 
 **Create Model: a target directory just typed was ignored.** When you typed a target directory and pressed Create Model, Preview or Ctrl+S right away, setupEM went back to the old directory without a message, and the model was written there. Typed text is now always used, also for the model name. The same in setupThermal. If the directory does not exist, a message says so.
 
