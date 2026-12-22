@@ -5,6 +5,7 @@
 ## What's New
 
 - **Stackup format 4.0 in the Stackup Editor**: layers for thermal models only, temperature coefficients, the kinds of simulation a stackup is for
+- **Temperatures in °C** in setupThermal and the field viewer, kelvin as a preference
 - **Stackups for IHP's default chip height of 300 µm**, other heights with a stackup override
 - **Assemblies of dies**: interposer and dies from [chiplet_xml_composer](https://github.com/volkermuehlhaus-claude/chiplet_xml_composer), split at the bumps, simulated and joined
 - **setupThermal: coarse device models**: a whole chip meshed coarsely, with the temperature of each transistor
