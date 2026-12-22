@@ -2,6 +2,7 @@
 
 The main new features of the last months, with the version that brought them:
 
+- **Stackup format 4.0 in the Stackup Editor**: layers for thermal models only, temperature coefficients, the kinds of simulation a stackup is for, thermal tables in °C (0.28.0)
 - **Stackups for IHP's default chip height of 300 µm**, one file per technology and passivation: set another height with a stackup override (0.27.0)
 - **Assemblies split at the bumps**: chiplet_xml_composer's pieces of an assembly, one Start Simulation runs and joins them (0.25.0)
 - **setupThermal: coarse device models**: a whole chip meshed coarsely, with the temperature of each transistor (0.23.0)
@@ -16,7 +17,7 @@ The main new features of the last months, with the version that brought them:
 
 Each dated section below lists the new features first, then changed behaviour, then fixes.
 
-# What's New - not released yet
+# What's New - December 22, 2026 (setupEM 0.28.0)
 
 ## New
 
