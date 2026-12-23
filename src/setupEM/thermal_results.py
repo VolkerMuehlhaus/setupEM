@@ -268,7 +268,14 @@ def format_source_table(rows):
     return lines
 
 
-def build_thermal_summary(run_path, source_lines=None):
+def _temperature_text(value_k, unit, digits):
+    """An absolute temperature (kelvin) as text in unit, "C" or "K"."""
+    if unit == "C":
+        return f"{value_k - 273.15:.{digits}f} \u00b0C"
+    return f"{value_k:.{digits}f} K"
+
+
+def build_thermal_summary(run_path, source_lines=None, unit="K"):
     """Return a formatted multi-line summary of Elmer thermal results found relative
     to run_path (the case.sif working directory), or an explanatory message if
     nothing is there yet.
@@ -296,8 +303,8 @@ def build_thermal_summary(run_path, source_lines=None):
         lines.extend(source_lines)
         lines.append("-" * 40)
     lines += [
-        f"Min temperature   : {t_min:.2f} K",
-        f"Max temperature   : {t_max:.2f} K",
+        f"Min temperature   : {_temperature_text(t_min, unit, 2)}",
+        f"Max temperature   : {_temperature_text(t_max, unit, 2)}",
         location_line,
     ]
     lines += format_heatflow(read_heatflow(run_path))
@@ -577,25 +584,28 @@ def write_temperatures_csv(path, rows, t_ref, messages=()):
                              for k in TEMPERATURE_COLUMNS])
 
 
-def format_temperature_table(rows):
+def format_temperature_table(rows, unit="K"):
     """The rows of device_results() as aligned text lines for the log. With coarse device models also the device
-    temperature and the notes."""
+    temperature and the notes. Temperatures in unit ("C" or "K"); the rises dT always in K."""
     coarse = any(row.get("method") == "coarse" for row in rows)
     headers = ["Instance", "Layer", "Power", "T mean", "T max", "dT mean", "dT max"]
     if coarse:
         headers += ["Method", "Device T mean", "Device T max", "Note"]
 
-    def kelvin(value):
+    def temperature(value):
+        return "n/a" if value is None else _temperature_text(value, unit, 1)
+
+    def kelvin(value):      # a rise
         return "n/a" if value is None else f"{value:.1f} K"
 
     table = []
     for row in rows:
         cells = [row["instance"] or row["device"] or "-", str(row["layer"]),
-                 "n/a" if row["power_W"] is None else f"{row['power_W']:g} W", kelvin(row["T_mean_K"]),
-                 kelvin(row["T_max_K"]), kelvin(row["dT_mean_K"]), kelvin(row["dT_max_K"])]
+                 "n/a" if row["power_W"] is None else f"{row['power_W']:g} W", temperature(row["T_mean_K"]),
+                 temperature(row["T_max_K"]), kelvin(row["dT_mean_K"]), kelvin(row["dT_max_K"])]
         if coarse:
-            cells += [row.get("method") or "", kelvin(row.get("T_device_mean_K")),
-                      kelvin(row.get("T_device_max_K")), row.get("note") or ""]
+            cells += [row.get("method") or "", temperature(row.get("T_device_mean_K")),
+                      temperature(row.get("T_device_max_K")), row.get("note") or ""]
         table.append(cells)
     widths = [max(len(headers[i]), *(len(r[i]) for r in table)) for i in range(len(headers))]
     left = {0, len(headers) - 1} if coarse else {0}

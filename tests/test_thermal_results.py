@@ -384,13 +384,16 @@ def test_setupthermal_log_of_a_coarse_run(tmp_path, monkeypatch):
     _close(win)
 
 
-def test_setupthermal_writes_temperatures(tmp_path, monkeypatch):
-    """After a run, setupThermal logs the table and writes <model>_temperatures.csv next to the model script."""
+@pytest.mark.parametrize("unit, reference", [("C", "dT relative to 26.85 °C"), ("K", "dT relative to 300 K")])
+def test_setupthermal_writes_temperatures(tmp_path, monkeypatch, unit, reference):
+    """After a run, setupThermal logs the table in the unit of the preferences and writes
+    <model>_temperatures.csv in kelvin next to the model script."""
     from PySide6.QtWidgets import QApplication, QMessageBox
     QApplication.instance() or QApplication([])
     for name in ("information", "warning", "critical"):
         monkeypatch.setattr(QMessageBox, name, staticmethod(lambda *a, **k: QMessageBox.Ok))
     import setupEM.setupThermal as setupthermal
+    monkeypatch.setattr(setupthermal.MainWindow, "temperature_unit", lambda self: unit)
     win = setupthermal.MainWindow()
     sim = tmp_path / "model"
     run = sim / "elmer_model" / "cascode_thermal_data"
@@ -406,9 +409,10 @@ def test_setupthermal_writes_temperatures(tmp_path, monkeypatch):
     tab.log_area.clear()
     tab._append_device_temperatures(str(run))
     log = tab.log_area.toPlainText()
-    assert "Temperature per heat source" in log and "Q1" in log and "dT relative to 300 K" in log
+    assert "Temperature per heat source" in log and "Q1" in log and reference in log
     csv_path = sim / "cascode_thermal_temperatures.csv"
     assert csv_path.is_file() and 'Q1,"npn13G2@-7230,590"' in csv_path.read_text()
+    assert "T_mean_K" in csv_path.read_text(), "the file stays in kelvin"
     win._script_dirty = False
     win._config_baseline = None
     win.close()

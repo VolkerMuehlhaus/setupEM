@@ -3,6 +3,7 @@
 The main new features of the last months, with the version that brought them:
 
 - **Stackup format 4.0 in the Stackup Editor**: layers for thermal models only, temperature coefficients, the kinds of simulation a stackup is for, thermal tables in °C (0.28.0)
+- **Temperatures in °C** in setupThermal and the field viewer, kelvin as a preference (0.28.0)
 - **Stackups for IHP's default chip height of 300 µm**, one file per technology and passivation: set another height with a stackup override (0.27.0)
 - **Assemblies split at the bumps**: chiplet_xml_composer's pieces of an assembly, one Start Simulation runs and joins them (0.25.0)
 - **setupThermal: coarse device models**: a whole chip meshed coarsely, with the temperature of each transistor (0.23.0)
@@ -32,6 +33,14 @@ Each dated section below lists the new features first, then changed behaviour, t
 **Simulators in the Stackup Editor.** The File Description tab has checkboxes for the kinds of simulation a stackup is made for: FDTD, FEM (EM), FEM (thermal).
 
 **Stackup format 4.0 when saving.** The Stackup Editor writes format 4.0 when a file has thermal-only layers, temperature coefficients of materials (`TC1`, `TC2`) or names its simulators, with a comment that says which reader version is needed. Tools > Convert to legacy format removes these.
+
+**Temperature unit in the preferences.** File > Preferences has a Units tab: temperatures in °C (the default) or K. setupThermal shows and takes the constant-temperature boundaries, the results in the log and the field viewer in it, and the Stackup Editor gives new thermal tables this unit. Settings files, model scripts and result files stay in kelvin. See [Preferences](setupEM_userguide.md#file-menu).
+
+**Field viewer: the temperature unit for the whole view.** The K / °C / ΔT choice moved from the Markers list to the Field panel and now also sets the color scale and the Min/Max fields. On its own, `fieldViewer --temp-unit K|C|dT` chooses it.
+
+## Changed
+
+**Breaking: setupThermal and the field viewer show temperatures in °C.** The constant-temperature boundaries, the temperatures in the log and the color scale of the field viewer were in kelvin; now they are in °C unless Preferences > Units says K. A boundary of 300 K shows as 26.85 °C. Files don't change: `.tsimcfg` files, model scripts, result files and `<model>_temperatures.csv` are in kelvin as before, and a file saved with either setting is the same. `fieldViewer --screenshot` of a thermal result now has a °C scale; `--temp-unit K` gives the former picture.
 
 ## Fixes
 
