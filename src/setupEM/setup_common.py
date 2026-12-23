@@ -918,6 +918,13 @@ class FileInputTab(QWidget):
         self.XML_description_container.setLayout(self.XML_description_layout)
         self.XML_description_container.setVisible(False)
         self.XML_layout.addWidget(self.XML_description_container)
+        # a stackup that names the kinds of simulation it is made for (Simulators="FDTD FEM_EM FEM_thermal", stackup
+        # format 4.0) and not the one of this window
+        self.XML_simulator_note = QLabel("")
+        self.XML_simulator_note.setWordWrap(True)
+        self.XML_simulator_note.setStyleSheet("color: #c05000;")
+        self.XML_simulator_note.setVisible(False)
+        self.XML_layout.addWidget(self.XML_simulator_note)
 
         # editable grid of the file's <Variable>s (if any) - lets a user override a
         # stackup Variable's value (e.g. total_thickness, air_thickness) from the GUI,
@@ -1089,6 +1096,15 @@ class FileInputTab(QWidget):
         measuring_doc.setPlainText(description)
         new_height = max(min_height, min(measuring_doc.size().height() + 6, max_height))
         self.XML_description_label.setFixedHeight(int(new_height))
+
+    def update_simulator_note(self, metals_list, simulator):
+        """The note under the stackup file if the stackup names the kinds of simulation it is made for (stackup
+           format 4.0) and the one of this window is not among them; hidden otherwise, also for simulator None."""
+        note = None
+        if simulator and metals_list is not None and hasattr(stackup_reader, "simulator_note"):
+            note = stackup_reader.simulator_note(metals_list, simulator)
+        self.XML_simulator_note.setText(note.replace("WARNING: t", "T", 1) if note else "")
+        self.XML_simulator_note.setVisible(bool(note))
 
     def update_purpose_hint(self, metals_list):
         """Next to the datatype field: which stackup layers have their own Datatype (gds2palace 0.13.0) and are
@@ -1496,7 +1512,13 @@ def default_stackup_dielectric_label(dielectric, material):
     return material_string
 
 
+# the mark of a layer for thermal models only (Type="thermal", stackup format 4.0) in the Stackup Preview
+THERMAL_ONLY_MARK = "thermal only"
+
+
 def default_stackup_metal_label(metal, material, is_sheet):
+    if getattr(metal, "is_thermal", False):
+        return ""   # no EM value: the drawing marks it THERMAL_ONLY_MARK
     if is_sheet:
         # sheet Rs is given in Ohm (per square) - same mΩ/Ω formatting as below
         if material.Rs < 1:
@@ -1547,6 +1569,8 @@ def _build_layer_tooltip(metal):
         f"Zmin: {metal.zmin:.4f} µm",
         f"Zmax: {metal.zmax:.4f} µm",
     ]
+    if getattr(metal, "is_thermal", False):
+        lines.insert(2, "Only in thermal models, EM models leave it out")
     if not metal.is_sheet:
         lines.append(f"Thickness: {metal.thickness:.4f} µm")
         if getattr(metal, "priority", 0):
@@ -1856,13 +1880,16 @@ def compute_stackup_layout(materials_list, dielectrics_list, metals_list, width,
     for dielectric in dielectrics_source:
         for metal in dielectric.metals_inside:
             holders_by_metal.setdefault(id(metal), []).append(dielectric)
+    # only the layers of metals_list are drawn: an EM window leaves out the layers for thermal models only,
+    # which the dielectrics still hold
+    listed_ids = {id(metal) for metal in metals_list.metals}
 
     def planar_metals_shown(dielectric):
         if isinstance(dielectric, _OutsideRow):
             return dielectric.metals
         shown = []
         for metal in dielectric.get_planar_metals_inside():
-            if id(metal) in outside_ids:
+            if id(metal) in outside_ids or id(metal) not in listed_ids:
                 continue
             holders = holders_by_metal.get(id(metal), [dielectric])
             if len(holders) > 1:
@@ -2293,6 +2320,9 @@ def compute_stackup_layout(materials_list, dielectrics_list, metals_list, width,
                     setBrush(metal_fill_color)
                     drawRect(xmetal, flipy(ymetal), wmetal, -int(height_box))
                     label_string = 'INVALID MATERIAL REFERENCE: ' + metal.material
+                if getattr(metal, "is_thermal", False):
+                    # a layer for thermal models only: marked (an EM window doesn't show it at all)
+                    label_string = THERMAL_ONLY_MARK + (", " + label_string if label_string else "")
 
                 interactive_entries.append({
                     "kind": "layer",
@@ -7409,11 +7439,13 @@ class MainWindowBase(QMainWindow):
                     details = (printed + "\n\n" + str(e)) if printed else str(e)
                 QMessageBox.critical(self, "Error", f"Could not load stackup {filename}:\n\n{details}")
                 return  # keep last-known-good materials_list/dielectrics_list/metals_list
+            metals_list = self.stackup_layers_for_this_model(metals_list)
             self.materials_list, self.dielectrics_list, self.metals_list = materials_list, dielectrics_list, metals_list
             self.update_target_layer_choices(self.metals_list)
             self.file_tab.update_XML_description(filename)
             self.file_tab.update_variable_overrides_grid(filename)
             self.file_tab.update_purpose_hint(metals_list)
+            self.file_tab.update_simulator_note(metals_list, self.stackup_simulator())
             # keep an open Stackup Preview popup in sync - it otherwise reads
             # this data only once at construction and would silently go stale
             # if the stackup is reloaded (e.g. a different model/settings file
@@ -7489,6 +7521,16 @@ class MainWindowBase(QMainWindow):
         # Hook: push the metal list to the app-specific tab that offers
         # target-layer choices (ports tab / thermal objects tab).
         raise NotImplementedError
+
+    def stackup_layers_for_this_model(self, metals_list):
+        """Hook: the stackup layers this kind of model has, as the window shows and offers them. All of them by
+        default; setupEM leaves out the layers for thermal models only (Type="thermal")."""
+        return metals_list
+
+    def stackup_simulator(self):
+        """Hook: the kind of simulation a stackup's Simulators="..." is checked against ("FEM_EM", "FEM_thermal"),
+        or None for no check."""
+        return None
 
     def refresh_source_layer_hints(self):
         """Hook: re-check GDS-layer-derived hints (missing-in-layout

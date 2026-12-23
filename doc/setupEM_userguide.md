@@ -1,6 +1,6 @@
 # setupEM and setupThermal User's Guide
 
-Document version: 2026-12-16, setupEM 0.27.0
+Document version: 2026-12-22, setupEM 0.28.0
 
 ## Contents
 [What's New](#whats-new)  
@@ -51,6 +51,7 @@ Document version: 2026-12-16, setupEM 0.27.0
 
 This chapter gives a brief overview of the major features of the last months. For the complete, dated change log, see [`CHANGES.md`](CHANGES.md).
 
+- **Stackup format 4.0 in the Stackup Editor**: layers for thermal models only, temperature coefficients, the kinds of simulation a stackup is for, thermal tables in °C — see chapter "[The Stackup Editor](#the-stackup-editor)".
 - **Stackups for IHP's default chip height of 300 µm**: one file per technology and passivation, other heights with a stackup override — see "[The stackups that come with setupEM](#the-stackups-that-come-with-setupem)".
 - **Assemblies of dies**: chiplet_xml_composer's **Split at the bumps** writes the interposer and each die as pieces of one set, which setupEM runs and joins like a split region — see "[A split region (pieces)](#a-split-region-pieces)" and the composer's [Split the EM model at the bumps](https://github.com/volkermuehlhaus-claude/chiplet_xml_composer/blob/master/doc/GUI.md#split-the-em-model-at-the-bumps).
 - **setupThermal: coarse device models**: a whole chip meshed coarsely, with the temperature of each transistor from a correction — see "[Mesh tab (setupThermal)](#mesh-tab-setupthermal)".
@@ -128,7 +129,7 @@ The **Show stackup** button visualizes the chosen stackup and its material prope
 
 <img src="./png/showstackup3.png" alt="stackup" width="750">
 
-Note that stackup XML files for Palace/Elmer FEM simulation differ in some details (e.g. MIM modeling) from the XML used for the openEMS flow - each is optimized for its own solver. Using an openEMS stackup here can cause meshing errors; using this FEM stackup for openEMS can slow simulation down.
+Note that stackup XML files for Palace/Elmer FEM simulation differ in some details (e.g. MIM modeling) from the XML used for the openEMS flow - each is optimized for its own solver. Using an openEMS stackup here can cause meshing errors; using this FEM stackup for openEMS can slow simulation down. A stackup can name the simulators it is made for (`Simulators` in stackup format 4.0); if it doesn't name the one you chose, a note under the stackup file says so.
 
 ### The stackups that come with setupEM
 
@@ -543,13 +544,17 @@ Two more columns are optional. **Allowed values (optional)** limits the values a
 
 ### Materials tab
 
-Defines every material used by the stackup: name, type (conductor/dielectric/semiconductor/resistor), electrical properties (conductivity, permittivity, loss tangent), color (used by the cross-section preview and by `gds_viewer`), and - for thermal simulation - either a constant **Thermal Conductivity** or a **Thermal Table** reference (see "[Thermal Tables tab](#thermal-tables-tab)" below). Neither thermal setting is used by EM-only simulation.
+Defines every material used by the stackup: name, type (conductor/dielectric/semiconductor/resistor), electrical properties (conductivity, permittivity, loss tangent), color (used by the cross-section preview and by `gds_viewer`), and - for thermal simulation - a **Thermal Cond.**: a constant in W/m/K, or the name of a table that gives it over temperature (see "[Thermal Tables tab](#thermal-tables-tab)" below). Type a table name into the cell, or pick it in the dialog of the **…** button; the cell then shows e.g. `table Si_vs_T_IHP`. Thermal conductivity is not used by EM-only simulation. To keep the tab narrow, headers are on two lines and some columns show a summary that a dialog edits.
 
 <img src="./png/materials1.png" alt="materials" width="750">
 
-Some materials conduct heat better along the wafer than through it, e.g. mold compound, laminates or a bump layer filled with underfill. The **…** button in the Thermal Conductivity and Thermal Table cells opens a dialog for values per direction: switch to **Lateral and vertical**, then give **Lateral (x, y)** and **Vertical (z)** a value each. A field takes a number, an `=` expression, or a table picked from its list (shown in blue). An empty field uses the **All directions** value, shown in grey in the field; that value is also the only one older gds2palace versions read. Such a material shows a summary in the Materials tab, e.g. `0.9 · z 0.3`; double-click it or use **…** to edit it. The file is then saved with `schemaVersion="3.2"`. In setupThermal's stackup preview, such a layer is labelled with both values and coloured by its vertical value.
+Some materials conduct heat better along the wafer than through it, e.g. mold compound, laminates or a bump layer filled with underfill. The **…** button in the Thermal Cond. cell opens a dialog for values per direction: switch to **Lateral and vertical**, then give **Lateral (x, y)** and **Vertical (z)** a value each. A field takes a number, an `=` expression, or a table picked from its list (shown in blue). An empty field uses the **All directions** value, shown in grey in the field; that value is also the only one older gds2palace versions read. Such a material shows a summary in the Materials tab, e.g. `0.9 · z 0.3`; double-click it or use **…** to edit it. The file is then saved with `schemaVersion="3.2"`. In setupThermal's stackup preview, such a layer is labelled with both values and coloured by its vertical value.
 
 <img src="./png/thermal_directions_dialog.png" alt="thermal conductivity per direction" width="400">
+
+**Temp. Coeff.** holds the temperature coefficients of a Conductor or Resistor material, as in SPICE: R(T) = R(TNom) · (1 + TC1 · ΔT + TC2 · ΔT²), with ΔT = T − TNom. Its **…** button opens a dialog for **TC1** (1/K), **TC2** (1/K², optional), **TNom**, the temperature at which Conductivity and Rs are given, and **TMin** .. **TMax**, the valid range of the data (all in °C). With TC1 or TC2, the three temperatures are needed; the dialog says what is missing. The cell shows TC1 and TC2, e.g. `TC1 3.4e-3`; its tooltip shows the temperatures. An EM model set up at another temperature uses them and warns outside TMin..TMax. Use values from your process documentation. The file is then saved with `schemaVersion="4.0"`.
+
+Cells that don't apply to a material's type are grey and can't be edited, e.g. Rs of a conductor, or the temperature coefficients of a dielectric. When you change the Type, the values that no longer apply are removed.
 
 ### Dielectric Stack tab
 
@@ -565,6 +570,8 @@ Defines the drawn metal/via layers: GDSII layer number, material, and Zmin/Zmax 
 
 The optional **Datatype** column names the GDS datatype a layer is read from. Leave it empty for technologies with one layer number per layer, such as IHP SG13G2: the layer is then read from the datatype set on the Input Files tab, normally 0. With a Datatype, two layers can share one GDSII layer number, e.g. a metal and its keepout. The Input Files tab then says which layers take their datatype from the stackup.
 
+The Type **thermal** is for a layer that only thermal models have (stackup format 4.0): setupThermal builds it as a body that can take a heat source, setupEM leaves it out. It can share its GDSII layer number with an EM layer, e.g. a thin film resistor that is a resistive sheet for EM and a body with a heat source for thermal simulations. The Stackup Preview of setupThermal and of the Stackup Editor marks such a layer "thermal only"; setupEM's preview doesn't show it, and setupEM doesn't offer it for ports. See "Thermal-only layers" in [`XML_stackup_format.md`](https://github.com/VolkerMuehlhaus/gds2palace_ihp_sg13g2/blob/main/doc/XML_stackup_format/XML_stackup_format.md).
+
 <img src="./png/layers1.png" alt="layers" width="750">
 
 ### Derived Layers tab
@@ -575,7 +582,7 @@ Some simulation layers don't exist as drawn GDSII geometry - they need to be com
 
 ### Thermal Tables tab
 
-For materials whose thermal conductivity changes meaningfully with temperature (e.g. silicon substrate), a fixed constant isn't accurate enough. This tab is a master/detail view: the top grid lists every named `<Table>` (with a live point count), and selecting one shows its individual Temperature (K) / Value (W/(m·K)) points below. A Material's **Thermal Table** column (on the Materials tab) then references a table by name - it can also hold an `=variable` expression, e.g. to switch between a literature and a measured dataset by overriding one Variable, with no XML edit at all.
+For materials whose thermal conductivity changes meaningfully with temperature (e.g. silicon substrate), a fixed constant isn't accurate enough. This tab is a master/detail view: the top grid lists every named `<Table>` (with a live point count), and selecting one shows its individual Temperature / Value (W/(m·K)) points below. Each table has its own **Temperature unit**, °C or K, and the Temperature column shows it. New tables are in °C; tables from files written before stackup format 4.0 have no unit and are in K. When you change a table's unit, the editor asks whether to convert the point temperatures, so the table keeps its meaning (298.15 K = 25 °C), or to keep the numbers, for a table typed in the wrong unit. A table in °C needs gds2palace 0.18.0 to read it. A Material's **Thermal Cond.** cell (on the Materials tab) then references a table by name - it can also hold an `=variable` expression of a text Variable, e.g. to switch between a literature and a measured dataset by overriding one Variable, with no XML edit at all.
 
 Points don't need to be entered in temperature order - they're sorted ascending automatically when the file is saved, since Elmer reads them as a piecewise-linear lookup curve.
 
@@ -587,6 +594,8 @@ A free-text description stored as a `<!-- File description: ... -->` XML comment
 
 <img src="./png/filedescription1.png" alt="filedescription" width="750">
 
+Below the description, **Made for simulators** ticks the kinds of simulation the stackup is made for (`Simulators` on `<Stackup>`, stackup format 4.0): **FDTD** (openEMS), **FEM (EM)** (Palace, Elmer EM models) and **FEM (thermal)** (setupThermal). Setting up a model of a kind that isn't ticked gives a warning; it still works. Leave all three empty if the file doesn't say.
+
 ### XML Preview tab
 
 A read-only, syntax-highlighted view of the file exactly as it will be saved - including the automatic `schemaVersion` bump and comment stamping this format uses when a file starts using Reference-relative positioning, Derived Layers, or Variables/expressions for the first time. It refreshes when you switch to it, and also right after Undo, New, Open, Import, or a format conversion. While the stackup has errors, it lists them instead of the XML.
@@ -595,7 +604,7 @@ A read-only, syntax-highlighted view of the file exactly as it will be saved - i
 
 ### Converting between position formats
 
-**Tools > Convert to Reference position format** rewrites an absolute-position stackup (Zmin/Zmax everywhere) to Reference-relative positioning in place - physical layer positions are unchanged, only how they're expressed in the file. The reverse, **Tools > Convert to legacy format**, resolves everything back to absolute positions and strips Reference/Variables/Derived Layers/Thermal Tables content that the legacy `schemaVersion="2.0"` format can't represent - you'll be asked to confirm, since this is lossy for those features.
+**Tools > Convert to Reference position format** rewrites an absolute-position stackup (Zmin/Zmax everywhere) to Reference-relative positioning in place - physical layer positions are unchanged, only how they're expressed in the file. The reverse, **Tools > Convert to legacy format**, resolves everything back to absolute positions and strips Reference/Variables/Derived Layers/Thermal Tables content, thermal-only layers, temperature coefficients and Simulators that the legacy `schemaVersion="2.0"` format can't represent - you'll be asked to confirm, since this is lossy for those features.
 
 Files using Reference-relative positioning or Derived Layers require `schemaVersion="3.0"` or newer; files using Variables/`"="`-expressions require `schemaVersion="3.1"`. The editor bumps this automatically and stamps a comment noting the minimum reader version needed, the first time you save a file that uses one of these features.
 

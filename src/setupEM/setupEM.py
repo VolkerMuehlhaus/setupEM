@@ -4312,6 +4312,15 @@ class MainWindow(MainWindowBase):
     def update_target_layer_choices(self, metals_list):
         self.ports_tab.update_layers(metals_list)
 
+    def stackup_simulator(self):
+        return "FEM_EM"                 # Palace and Elmer EM models alike
+
+    def stackup_layers_for_this_model(self, metals_list):
+        # layers for thermal models only (Type="thermal", stackup format 4.0) are not in EM models: not shown in the
+        # Stackup Preview, not offered for ports. Older gds2palace versions don't know them.
+        without = getattr(metals_list, "without_thermal_layers", None)
+        return without() if without is not None else metals_list
+
     def refresh_source_layer_hints(self):
         self.ports_tab.refresh_missing_layer_annotations()
         self.ports_tab.portslist_selection_changed()

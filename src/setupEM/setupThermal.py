@@ -1834,6 +1834,9 @@ class MainWindow(MainWindowBase):
     DEFAULT_PURPOSE = "0, 20"
     CONFIG_SUFFIX = CONFIG_SUFFIX
 
+    def stackup_simulator(self):
+        return "FEM_thermal"
+
     def __init__(self):
         super().__init__()
 
