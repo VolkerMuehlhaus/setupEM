@@ -1685,7 +1685,7 @@ class MeshTab(QWidget):
         self.conductor_model_box.setFixedWidth(254)
         self.conductor_model_box.setStyleSheet(COMBO_STYLE_OPTIONAL)
         conductor_model_labels = {"surface": "Surface impedance (fastest)",
-                                  "hybrid": "Hybrid (impedance by trace width)",
+                                  "hybrid": "Hybrid (by trace width, experimental)",
                                   "solve_inside": "Solve inside (volume mesh)",
                                   "solve_inside_skin": "Solve inside + skin layers"}
         for model in (GDS2PALACE_CONDUCTOR_MODELS or ("surface", "solve_inside")):
@@ -1699,7 +1699,7 @@ class MeshTab(QWidget):
                        "match and balance; Q too high (loss too low).",
             "hybrid": "Hybrid: surface impedance that fits the width of each trace; thin layers\n"
                       "and ground planes meshed inside. For Q and loss at about the run time of\n"
-                      "Surface impedance. Needs Palace 0.18 or newer.",
+                      "Surface impedance. Experimental: new in gds2palace 0.18.0. Needs Palace 0.18 or newer.",
             "solve_inside": "Solve inside: conductors meshed as volumes. For Q and loss while designing.",
             "solve_inside_skin": "Solve inside + skin layers: most accurate loss, for final Q numbers. Slowest.",
         }

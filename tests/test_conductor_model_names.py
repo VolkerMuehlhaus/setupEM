@@ -17,7 +17,7 @@ sys.path.insert(0, os.path.join(HERE, "..", "src"))
 from PySide6.QtWidgets import QApplication  # noqa: E402
 
 ALL_MODELS = ("surface", "hybrid", "solve_inside", "solve_inside_skin")
-NAMES = {"surface": "Surface impedance (fastest)", "hybrid": "Hybrid (impedance by trace width)",
+NAMES = {"surface": "Surface impedance (fastest)", "hybrid": "Hybrid (by trace width, experimental)",
          "solve_inside": "Solve inside (volume mesh)", "solve_inside_skin": "Solve inside + skin layers"}
 
 
