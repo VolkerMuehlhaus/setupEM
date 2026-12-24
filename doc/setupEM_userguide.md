@@ -63,7 +63,7 @@ This chapter gives a brief overview of the major features of the last months. Fo
 - **Port walls**: a box side can be a **Port wall**, and the ports on it are calibrated with standards instead of the estimated port inductance — see "[Port walls](#port-walls-calibrated-ports-at-the-layout-edge)".
 - **Split regions**: a large region from the KLayout plug-in, simulated in pieces and joined — see "[A split region (pieces)](#a-split-region-pieces)".
 - **Edit \*.py model in place**: edit any gds2palace model script in the GUI, also with parameter sweeps — see "[Edit \*.py model in place](#edit-py-model-in-place)".
-- **Conductor model (Palace only)**: **Surface impedance**, **Solve inside (volume mesh)** or **Solve inside + skin layers**, for accurate Q and conductor loss — see "[Mesh and Boundaries tab](#mesh-and-boundaries-tab)".
+- **Conductor model (Palace only)**: **Surface impedance**, **Hybrid (by trace width, experimental)**, **Solve inside (volume mesh)** or **Solve inside + skin layers**, for accurate Q and conductor loss — see "[Mesh and Boundaries tab](#mesh-and-boundaries-tab)".
 - **A built-in 3D field viewer** with clip plane and arrows — see chapter "[3D Field Viewer](#3d-field-viewer)".
 - **setupThermal** and the **Stackup Editor** for thermal models with Elmer, and stackup files without hand-editing XML — see chapters "[setupThermal](#setupthermal)" and "[The Stackup Editor](#the-stackup-editor)".
 
@@ -199,6 +199,7 @@ Controls the mesh used for simulation, trading off accuracy against simulation t
 **Conductor model** (Palace only) chooses how conductors are modeled. In a model script, this is `settings['conductor_model']`:
 
 - **Surface impedance** (default, `'surface'`): a surface impedance on all conductor faces, so the mesh doesn't need to resolve the skin effect, unlike the openEMS flow (`gds2openEMS`). The fastest choice, and accurate for inductance, coupling, resonances, match and balance. Its loss is less accurate: the peak Q of coils on TopMetal1/TopMetal2 is 18-30 % too high, and thin layers that carry current on one face (ground planes, MIM plates) get up to twice their loss.
+- **Hybrid (by trace width, experimental)** (`'hybrid'`, with gds2palace 0.18.0 or newer and Palace 0.18 or newer): like **Surface impedance**, but each trace of thick metal gets the impedance that fits its width and thickness, so its loss is right without a mesh inside. Thin layers and layers with a ground plane close above or below are meshed inside, with skin layers where needed. Use it for Q and loss at about the run time of the surface model; a model where much of the metal is meshed inside takes as long as **Solve inside + skin layers**. Experimental: check a result that matters against **Solve inside + skin layers**.
 - **Solve inside (volume mesh)** (`'solve_inside'`): conductors are meshed as volumes. Use it for Q and loss while designing: a few percent pessimistic at a 2 µm mesh, at 1.25-1.7 times the run time of the surface model.
 - **Solve inside + skin layers** (`'solve_inside_skin'`): like **Solve inside**, plus thin layers along all conductor faces that resolve the skin effect. Use it for final Q and loss numbers: within about 3 % in Q and 0.05 dB in insertion loss, at 1.5-3.5 times the run time of the surface model. The skin layer depths follow from the highest simulation frequency; nothing to set.
 

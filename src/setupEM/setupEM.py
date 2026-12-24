@@ -1685,19 +1685,28 @@ class MeshTab(QWidget):
         self.conductor_model_box.setFixedWidth(254)
         self.conductor_model_box.setStyleSheet(COMBO_STYLE_OPTIONAL)
         conductor_model_labels = {"surface": "Surface impedance (fastest)",
+                                  "hybrid": "Hybrid (by trace width, experimental)",
                                   "solve_inside": "Solve inside (volume mesh)",
                                   "solve_inside_skin": "Solve inside + skin layers"}
         for model in (GDS2PALACE_CONDUCTOR_MODELS or ("surface", "solve_inside")):
             self.conductor_model_box.addItem(conductor_model_labels.get(model, model), model)
         self.conductor_model_box.setCurrentIndex(0)
-        self.conductor_model_box.setToolTip(
-            # Qt tooltips don't auto-wrap plain text - only explicit "\n" breaks
-            # a line, so this is wrapped by hand rather than left as one long line.
-            "Surface impedance: fastest. Good for inductance, coupling, resonances,\n"
-            "match and balance; Q too high (loss too low).\n"
-            "Solve inside: conductors meshed as volumes. For Q and loss while designing.\n"
-            "Solve inside + skin layers: most accurate loss, for final Q numbers. Slowest."
-        )
+        # Qt tooltips don't auto-wrap plain text - only explicit "\n" breaks
+        # a line, so this is wrapped by hand rather than left as one long line.
+        # One entry per model, only for those the installed gds2palace offers.
+        conductor_model_tips = {
+            "surface": "Surface impedance: fastest. Good for inductance, coupling, resonances,\n"
+                       "match and balance; Q too high (loss too low).",
+            "hybrid": "Hybrid: surface impedance that fits the width of each trace; thin layers\n"
+                      "and ground planes meshed inside. For Q and loss at about the run time of\n"
+                      "Surface impedance. Experimental: new in gds2palace 0.18.0. Needs Palace 0.18 or newer.",
+            "solve_inside": "Solve inside: conductors meshed as volumes. For Q and loss while designing.",
+            "solve_inside_skin": "Solve inside + skin layers: most accurate loss, for final Q numbers. Slowest.",
+        }
+        self.conductor_model_box.setToolTip("\n".join(
+            conductor_model_tips[self.conductor_model_box.itemData(index)]
+            for index in range(self.conductor_model_box.count())
+            if self.conductor_model_box.itemData(index) in conductor_model_tips))
         self.conductor_model_layout.addWidget(self.conductor_model_box)
         self.conductor_model_layout.addStretch()
         self.mesh_layout.addLayout(self.conductor_model_layout)
