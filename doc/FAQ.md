@@ -129,7 +129,7 @@ No, and this is one of the more important differences. Palace runs one solver pa
 
 ### Are results de-embedded to the port reference plane, like a calibration standard would do?
 
-Not through a calibration standard such as TRL or SOLT, since there are no calibration structures in this flow. Instead, the postprocessing script estimates the parasitic series inductance the lumped port geometry introduces, from a simple flat-ribbon calculation, and cascades a negative version of it onto the result. This produces a separate `_deembedded` Touchstone file alongside the raw one. Treat it as a geometric correction, not a calibrated de-embedding.
+Not through a calibration standard such as TRL or SOLT, since there are no calibration structures in this flow. Instead, the postprocessing script estimates the parasitic series inductance the lumped port geometry introduces, from the formula for a flat strip, and cascades a negative version of it onto the result. This produces a separate `_deembedded` Touchstone file alongside the raw one. Treat it as a geometric correction, not a calibrated de-embedding.
 
 ## Simulation settings
 
