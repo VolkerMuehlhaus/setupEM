@@ -20,6 +20,12 @@ Each dated section below lists the new features first, then changed behaviour, t
 
 # What's New - not released yet
 
+## New
+
+**Update with one click.** **Help > Version information** shows the installed and the newest versions of setupEM, gds2palace and gds_prepare_for_EM. If there is a newer one, **Update and restart** installs it and starts setupEM or setupThermal again with your model. Palace and Elmer stay as they are. See [Help menu and update](setupEM_userguide.md#help-menu-and-update).
+
+**Model scripts on the command line.** `setupEM -simcfg model.py --continue-with-script` opens a model script to edit it in place, also in setupThermal.
+
 ## Changed
 
 **Save also writes the settings file.** After Create Model, **File > Save** wrote your changes only into the model script. Now it writes them into the `.simcfg` / `.tsimcfg` of the model too. If you turn or remove a port in setupEM and save, the KLayout plug-in finds the change there, and opening the `.simcfg` again shows your latest settings. See [File menu](setupEM_userguide.md#file-menu).

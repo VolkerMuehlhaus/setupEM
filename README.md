@@ -109,12 +109,13 @@ No script installs Elmer: download it from [elmerfem.org](https://www.elmerfem.o
 
 ### Updating
 
-```
-pip install setupEM --upgrade
-pip install gds2palace --upgrade
-```
+In setupEM or setupThermal, **Help > Version information** shows the installed and the newest versions. If there is a newer one, **Update and restart** installs it and opens your model again, see [Help menu and update](doc/setupEM_userguide.md#help-menu-and-update) in the User's Guide.
 
-Or run the installation script again: it keeps what is installed and updates it. **Help > Version Information** shows your installed versions and the latest ones, see [Help menu and version check](doc/setupEM_userguide.md#help-menu-and-version-check) in the User's Guide.
+Versions up to 0.28.0 don't have this button. There, close setupEM and run the installation script again: it keeps what is installed and updates it. Or use pip:
+
+```
+pip install --upgrade setupEM gds2palace gds_prepare_for_EM
+```
 
 ### Missing libraries on installation
 
