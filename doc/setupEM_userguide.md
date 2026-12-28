@@ -24,7 +24,7 @@ Document version: 2026-12-26, setupEM 0.28.0
 [3D Field Viewer](#3d-field-viewer)  
 [File menu](#file-menu)  
 &ensp;[Edit \*.py model in place](#edit-py-model-in-place)  
-[Help menu and version check](#help-menu-and-version-check)  
+[Help menu and update](#help-menu-and-update)  
 [KLayout integration](#klayout-integration)  
 [setupThermal](#setupthermal)  
 &ensp;[Starting setupThermal](#starting-setupthermal)  
@@ -396,7 +396,7 @@ setupEM therefore takes from the `.simcfg` only what belongs to the layout: the 
   - Create Model makes the link. It writes `<model>.simcfg` with the script; when you opened the model from a `.simcfg` of another name, such as the layout tool's `<layout>.simcfg`, it also writes the script's name into that file. The layout tool keeps the link when it exports again. That file also gets the ports and layout settings of your model when you save; the other settings are in `<model>.simcfg`.
   - setupEM asks only when the `.simcfg` has other settings than the script, for example other frequencies or another boundary, and lists them: **Continue with the script** or **Start from the config** (the `.simcfg`'s settings for a new model). It also asks when the script was changed outside setupEM after its settings were saved, since they can't be compared then.
   - A script that only reads the same GDSII file is not linked, so setupEM opens the `.simcfg` and names the script in the log. To continue with it, use **File > Edit \*.py model in place**; the next Create Model links it.
-  - On the command line, `--continue-with-script` or `--start-from-config` (with `-simcfg`) gives the answer, so setupEM doesn't ask.
+  - On the command line, `--continue-with-script` or `--start-from-config` (with `-simcfg`) gives the answer, so setupEM doesn't ask. `-simcfg model.py --continue-with-script` opens a model script to edit it in place.
 - **Loading the `.simcfg` while editing a script in place:** setupEM lists the ports and layout settings that differ and asks whether to **Update the script from it** or **Open it as a new model**.
 - **While editing a script in place**, when a `.simcfg` for the same GDSII file is newer than the script and has other ports or layout settings, the bar below the menu says so, with **Update from it**. If it is the `.simcfg` of this script, Save and Create Model ask before they overwrite it.
 
@@ -409,17 +409,20 @@ The **Units** tab sets the temperature unit, °C (the default) or K. In setupThe
 <img src="./png/filemenu1.png" alt="file" width="700">
 
 
-## Help menu and version check
+## Help menu and update
 
-Links to relevant documentation. **Help > Version Information** shows your installed **gds2palace** and **setupEM**/**setupThermal** versions alongside the latest available on PyPI.
+Links to relevant documentation. **Help > Version information** shows the installed versions and looks for newer ones on PyPI, in setupEM and in setupThermal.
 
-<img src="./png/version1.png" alt="version" width="700">
+<img src="./png/version1.png" alt="Version information with a newer version" width="500">
 
-To upgrade both to the latest version:
+If there is a newer version, **Update and restart** closes the program, installs the new version and starts the program again with the model that was open. It asks about unsaved changes first. On Windows, a window shows the progress. Close the other windows too, such as the Stackup Editor: the update waits for them. Let running simulations finish first.
+
+Palace and Elmer stay as they are. If Palace is installed as the pip package palace-solver, the window shows its versions too. To get a newer one, run the installation script again.
+
+The button is missing if a package was installed from a folder or repository, or if you can't change the installation, for example on a shared server. Without the button, close the program and use pip in its Python environment:
 
 ```
-pip install gds2palace --upgrade
-pip install setupEM --upgrade
+pip install --upgrade setupEM gds2palace gds_prepare_for_EM
 ```
 
 ## KLayout integration

@@ -19,8 +19,6 @@
 
 import sys, json, os, pathlib, ast, webbrowser, argparse, math
 import numpy as np
-import importlib.metadata
-import requests
 from scipy.interpolate import interp1d
 from PySide6.QtWidgets import (
     QApplication, QMainWindow, QWidget, QHBoxLayout, QVBoxLayout,
@@ -1966,24 +1964,6 @@ class MainWindow(MainWindowBase):
         self.check_elmer_action.triggered.connect(lambda: self.check_solver_installation("Elmer", thermal_only=True))
         tools_menu.addAction(self.check_elmer_action)
 
-    def show_version(self):
-        setupEM_version = self.get_setupEM_version()
-        gds2palace_version = self.get_gds2palace_version()
-        version_info = f"Installed:\nsetupEM {setupEM_version}\ngds2palace {gds2palace_version}"
-
-        # get latest available version information
-        latest_setupThermal = self.get_latest_version("setupThermal")
-        latest_gds2palace = self.get_latest_version("gds2palace")
-        latest_info = f"Latest version:\nsetupEM {latest_setupThermal}\ngds2palace : {latest_gds2palace}"
-        version_info = version_info + '\n\n' + latest_info
-        upgrade_info = "\n\nYou can update using\n  pip install gds2palace --upgrade\n  pip install setupThermal --upgrade\nafter exiting this program"
-
-        QMessageBox.information(self,"Version information",version_info + upgrade_info)
-
-
-    # get_latest_version() lives in MainWindowBase (setup_common.py), which
-    # also bounds the PyPI request with a timeout and try/except
-
 
     # ---------- Native config (*.tsimcfg) / Python import hooks ----------
     def apply_native_config_data(self, data):
@@ -2162,8 +2142,12 @@ def parse_arguments(argv=None):
     parser.add_argument("-gdsfile",  type=str, default = '', help="GDSII file to read")
     parser.add_argument("-xmlfile",  type=str, default = '', help="XML stackup file to read")
     parser.add_argument("-simcfg",   type=str, default = '', help="*.tsimcfg file that is loaded prior to reading files")
+    parser.add_argument("--continue-with-script", action="store_true",
+                        help="with -simcfg and a model script (*.py): edit it in place")
     add_version_argument(parser)
     args = parser.parse_args(argv)
+    if args.continue_with_script and not args.simcfg.lower().endswith(".py"):
+        parser.error("--continue-with-script needs a model script (*.py) after -simcfg")
     errors = start_file_errors(APP_NAME, args.simcfg, args.gdsfile, args.xmlfile)
     if errors:
         parser.error("\n".join(errors))
@@ -2177,7 +2161,10 @@ def open_main_window(args):
 
     if args.simcfg != '':
         # read configuration first, before reading the other files
-        win.load_configuration_from_file(args.simcfg)
+        if args.continue_with_script:
+            win.edit_py_model(args.simcfg)
+        else:
+            win.load_configuration_from_file(args.simcfg)
 
     if args.xmlfile !=  '':
         win.file_tab.set_XML_file(args.xmlfile)

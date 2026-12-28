@@ -36,7 +36,6 @@ import sys, os, json, pathlib, ast, webbrowser, io, contextlib, subprocess, shut
 import importlib.metadata
 import xml.etree.ElementTree as ET
 import numpy as np
-import requests
 import shiboken6
 from scipy.interpolate import interp1d
 from PySide6.QtWidgets import (
@@ -5044,6 +5043,10 @@ class CreateModelTabBase(QWidget):
             if not self.process.waitForFinished(2000):
                 self.process.kill()
 
+    def process_running(self):
+        """A simulation, a meshing or Model Fit is going on, or the pieces of a split region are."""
+        return self.process.state() != QProcess.NotRunning or self._piece_runner is not None
+
     # ---------- Start Simulation pre-flight checks ----------
     #
     # Shared by both apps' run_model() overrides (setupEM.py / setupThermal.py):
@@ -5207,7 +5210,7 @@ class MainWindowBase(QMainWindow):
 
     Holds the menu bar skeleton, native config (*.simcfg / *.tsimcfg) JSON
     load/save, tab-change validation gating, the *.py model import/export
-    machinery, and the PyPI version check. App-specific bits (which tabs
+    machinery, and the version window. App-specific bits (which tabs
     exist, the Simulator menu in setupEM, ports vs. thermal objects data)
     are provided by the subclass via plain attributes/overrides or via the
     small hook methods below.
@@ -5510,58 +5513,42 @@ class MainWindowBase(QMainWindow):
             "The installed gds2palace is older than what this version of "
             + getattr(self, "APP_NAME", "this application") + " expects, so these "
             "features are disabled for now:\n\n" + "\n".join(missing)
-            + "\n\nEverything else works as usual. To enable these features, update with:\n"
-              "  pip install gds2palace --upgrade")
+            + "\n\nEverything else works as usual. To enable these features, update with Help > Version information, or "
+              "with:\n  pip install gds2palace --upgrade")
 
-    # ---------- Version check (PyPI) ----------
-    def get_setupEM_version(self):
-        """Live __version__ of the setupEM package (this distribution) - not
-           importlib.metadata.version("setupEM"), which is a static snapshot of
-           the dist-info written at install time. For an editable
-           ("pip install -e .") install, that snapshot goes stale the moment
-           __version__ is bumped in the source afterward without reinstalling -
-           confirmed in this workspace: metadata reported "0.3.13" while the
-           live source was already at "0.6.2". That silently under-reports how
-           current a local dev checkout is, and the version-check dialog would
-           offer a "pip install --upgrade" that's actively wrong advice for an
-           editable install. Falls back to importlib.metadata in the unlikely
-           case setupEM can't be self-imported (e.g. setupEM.py run directly,
-           unpackaged, with no setupEM package importable at all).
-        """
-        try:
-            from . import __version__
-            return __version__
-        except ImportError:
-            try:
-                return importlib.metadata.version("setupEM")
-            except importlib.metadata.PackageNotFoundError:
-                return "unknown"
+    # ---------- Versions and update ----------
+    def show_version(self):
+        """Help > Version information: installed and newest versions, and the button for the update."""
+        if __package__ in (None, ""):
+            from version_window import VersionWindow
+        else:
+            from .version_window import VersionWindow
+        self.version_window = VersionWindow(self)
+        self.version_window.show()
 
-    def get_gds2palace_version(self):
-        """Live gds2palace.__version__ - see get_setupEM_version() for why this
-           is preferred over importlib.metadata.version("gds2palace") (the same
-           staleness issue applies to an editable gds2palace install; confirmed
-           in this workspace: metadata reported "0.3.6" while the live source
-           was already at "0.4.1")."""
-        version = getattr(gds2palace, "__version__", None)
-        if version:
-            return version
-        try:
-            return importlib.metadata.version("gds2palace")
-        except importlib.metadata.PackageNotFoundError:
-            return "unknown"
+    def confirm_model_without_file(self):
+        """Before the update restarts the program: offer to save a model that is in no file yet, for example after New or
+        an import. Returns False to stay."""
+        if self.model_to_reopen() is not None:
+            return True
+        self._config_fingerprint()      # takes over what is in the tabs
+        layout = self.saved_values.get("GdsFile") or ""
+        if not layout or layout.endswith("===>"):       # still "Please choose a file ===>"
+            return True
+        answer = QMessageBox.question(
+            self, "Unsaved model", "This model is not saved in a file yet. Save it before the update?",
+            QMessageBox.Save | QMessageBox.Discard | QMessageBox.Cancel, QMessageBox.Save)
+        if answer == QMessageBox.Save:
+            return bool(self.save_current_file())
+        return answer == QMessageBox.Discard
 
-    def get_latest_version(self, package_name: str) -> str:
-        # Network call on the GUI thread: bounded with a short timeout and
-        # wrapped in try/except so a network failure or hang can't crash or
-        # freeze the app. On failure we just skip the check silently.
-        url = f"https://pypi.org/pypi/{package_name}/json"
-        try:
-            response = requests.get(url, timeout=5)
-            response.raise_for_status()
-            return response.json()["info"]["version"]
-        except Exception:
-            return "unknown"
+    def model_to_reopen(self):
+        """(file, True for a model script edited in place) of what is open: the script, the settings file, or the one of a
+        split region. None without a file."""
+        if self.script_model is not None:
+            return os.path.abspath(self.script_model.path), True
+        path = self.piece_set.path if self.piece_set is not None else self._current_config_file()
+        return (os.path.abspath(path), False) if path else None
 
     # ---------- Tab header coloring ----------
     def apply_tab_header_colors(self):

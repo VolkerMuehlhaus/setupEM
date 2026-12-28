@@ -19,9 +19,7 @@
 
 import sys, json, os, ast, webbrowser, argparse, shutil, re, glob, subprocess, textwrap
 import numpy as np
-import importlib.metadata
 import importlib.util
-import requests
 from scipy.interpolate import interp1d
 from PySide6.QtWidgets import (
     QApplication, QMainWindow, QWidget, QHBoxLayout, QVBoxLayout,
@@ -4192,35 +4190,6 @@ class MainWindow(MainWindowBase):
         self.result_viewer_window.show()
 
 
-    def show_version(self):
-        setupEM_version = self.get_setupEM_version()
-        gds2palace_version = self.get_gds2palace_version()
-        # snp2le (used by Model Fit) is an optional dependency, not installed by default
-        try:
-            snp2le_version = importlib.metadata.version("snp2le")
-        except importlib.metadata.PackageNotFoundError:
-            snp2le_version = "not installed"
-        version_info = f"Installed:\nsetupEM {setupEM_version}\ngds2palace {gds2palace_version}\nsnp2le {snp2le_version}"
-
-        # get latest available version information
-        latest_setupEM = self.get_latest_version("setupEM")
-        latest_gds2palace = self.get_latest_version("gds2palace")
-        latest_info = f"Latest version:\nsetupEM {latest_setupEM}\ngds2palace : {latest_gds2palace}"
-        upgrade_info = "\n\nYou can update using\n  pip install gds2palace --upgrade\n  pip install setupEM --upgrade"
-        if snp2le_version != "not installed":
-            # only worth checking/offering an upgrade for a package the user actually has
-            latest_snp2le = self.get_latest_version("snp2le")
-            latest_info += f"\nsnp2le {latest_snp2le}"
-            upgrade_info += "\n  pip install snp2le --upgrade"
-        upgrade_info += '\nafter exiting this program\n'    
-        version_info = version_info + '\n\n' + latest_info
-
-        QMessageBox.information(self,"Version information",version_info + upgrade_info)
-
-
-    # get_latest_version() lives in MainWindowBase (setup_common.py), which
-    # also bounds the PyPI request with a timeout and try/except
-
 
     # ---------- Native config (*.simcfg) / Python import hooks ----------
     def apply_native_config_data(self, data):
@@ -4500,14 +4469,15 @@ def parse_arguments(argv=None):
     choice.add_argument("--continue-with-script", dest="script_choice", action="store_const", const="script",
                         help="with -simcfg: if the settings file is linked to a model script (Create Model wrote "
                              "it), edit that script in place, with the ports and layout settings of the settings "
-                             "file, without asking")
+                             "file, without asking. If -simcfg is a model script (*.py): edit it in place")
     choice.add_argument("--start-from-config", dest="script_choice", action="store_const", const="config",
                         help="with -simcfg: a new model from the settings file, also if it is linked to a model "
                              "script")
     add_version_argument(parser)
     args = parser.parse_args(argv)
     if args.script_choice and not args.simcfg.lower().endswith(".simcfg"):
-        parser.error("--continue-with-script and --start-from-config need a -simcfg settings file")
+        if not (args.script_choice == "script" and args.simcfg.lower().endswith(".py")):
+            parser.error("--continue-with-script and --start-from-config need a -simcfg settings file")
     errors = start_file_errors(APP_NAME, args.simcfg, args.gdsfile, args.xmlfile)
     if errors:
         parser.error("\n".join(errors))
@@ -4522,7 +4492,10 @@ def open_main_window(args):
     if args.simcfg != '':
         # read configuration first, before reading the other files
         win.setPalaceMode()  # the default; the file's own solver (Palace or Elmer) is set by the load
-        win.load_configuration_from_file(args.simcfg, script_choice=args.script_choice)
+        if args.script_choice and args.simcfg.lower().endswith(".py"):
+            win.edit_py_model(args.simcfg)
+        else:
+            win.load_configuration_from_file(args.simcfg, script_choice=args.script_choice)
 
     if args.xmlfile !=  '':
         win.file_tab.set_XML_file(args.xmlfile)
