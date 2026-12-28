@@ -166,6 +166,46 @@ def test_heat_sources(monkeypatch, app, messages, tmp_path):
         close_window(window)
 
 
+def second_layer(data):
+    data["ports"] += [{**port, "source_layernum": port["source_layernum"] + 50} for port in data["ports"][:1]]
+
+
+def test_a_port_on_two_layers_is_not_opened(opened, messages, tmp_path):
+    """The Ports tab has one row per port number: it kept only the last entry"""
+    from setupEM import cli_common
+    window, path = opened
+    other = tmp_path / "gsg.simcfg"
+    data = json.load(open(path))
+    layer = data["ports"][0]["source_layernum"]
+    second_layer(data)
+    other.write_text(json.dumps(data))
+    messages.clear()
+    window.load_configuration_from_file(str(other))
+    text = f"port 1: {layer}, {layer + 50}"
+    assert window.config_file == path and port_numbers(window) == [1, 2]
+    assert len(messages) == 1 and text in messages[0][1] and "not opened" in messages[0][1]
+    assert text in cli_common.start_file_errors("setupEM", simcfg=str(other))[0]
+
+
+def test_a_port_on_two_layers_is_not_taken_from_the_open_file(monkeypatch, opened, messages):
+    window, path = opened
+    before = window.native_config_extra_struct()["ports"]
+    export(path, second_layer)
+    on_disk = open(path).read()
+    answer(monkeypatch, TAKE)
+    messages.clear()
+    assert not window.save_current_file()
+    assert window.native_config_extra_struct()["ports"] == before and open(path).read() == on_disk
+    assert any("port 1" in text and "Nothing was taken" in text for _kind, text in messages)
+
+
+@pytest.mark.parametrize("ports", [None, "x", [None, {}], [{"portnumber": ""}, {"portnumber": ""}],
+                                   [{"portnumber": 1}, {"portnumber": 2}]])
+def test_other_port_lists_are_not_refused(ports):
+    from setupEM.cli_common import unsupported
+    assert unsupported({"ports": ports}, "setupEM") == ""
+
+
 def test_a_file_for_another_simulator_is_not_opened(opened, messages, tmp_path):
     from setupEM import cli_common
     window, path = opened

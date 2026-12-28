@@ -30,6 +30,8 @@ Each dated section below lists the new features first, then changed behaviour, t
 
 **Save also writes the settings file.** After Create Model, **File > Save** wrote your changes only into the model script. Now it writes them into the `.simcfg` / `.tsimcfg` of the model too. If you turn or remove a port in setupEM and save, the KLayout plug-in finds the change there, and opening the `.simcfg` again shows your latest settings. See [File menu](setupEM_userguide.md#file-menu).
 
+**A settings file with a port on several layers is not opened.** A `.simcfg` can have the same port number twice, for example for the two halves of a GSG pad. setupEM kept only one of them, without a message; now it says that it doesn't support such ports. Several shapes on **one** port layer work as before.
+
 **A new export while the model is open.** If you export the layout again while setupEM has the model script open, Save and Create Model now ask whether to take the new ports or keep those of the window. Until now, only the bar below the menu said that the export has other ports.
 
 # What's New - December 26, 2026 (setupEM 0.28.0)
