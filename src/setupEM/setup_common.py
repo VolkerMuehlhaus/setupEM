@@ -66,7 +66,7 @@ if __package__ in (None, ""):
                                settings_differences, is_absolute_path, FILE_KEYS, relative_file_paths,
                                portable_file_paths, own_stackup_path, STACKUP_DIR, PREVIOUS_STACKUP_DIR,
                                LAYOUT_KEYS, join_path, file_differences, layout_differences, port_wall_note)
-    from cli_common import named_other_simulator
+    from cli_common import unsupported
     from script_writer import (FILL_FACTOR_CORRECTION_SOLVERS, PALACE_LINEAR_SOLVER_SETTINGS, NO_GUI_EXPORT_LINE,
                                READ_DEFAULTS)
 else:
@@ -78,7 +78,7 @@ else:
                                 settings_differences, is_absolute_path, FILE_KEYS, relative_file_paths,
                                 portable_file_paths, own_stackup_path, STACKUP_DIR, PREVIOUS_STACKUP_DIR,
                                 LAYOUT_KEYS, join_path, file_differences, layout_differences, port_wall_note)
-    from .cli_common import named_other_simulator
+    from .cli_common import unsupported
     from .script_writer import (FILL_FACTOR_CORRECTION_SOLVERS, PALACE_LINEAR_SOLVER_SETTINGS, NO_GUI_EXPORT_LINE,
                                 READ_DEFAULTS)
 
@@ -5731,11 +5731,7 @@ class MainWindowBase(QMainWindow):
                         data.get("application", "") in MODEL_KIND_APPS.values():
                     self._warn_wrong_app_file(file_path, data["application"])
                     return
-                other_simulator = named_other_simulator(data, self.APP_NAME)
-                if other_simulator:
-                    QMessageBox.warning(self, "Load Config",
-                                        f"{os.path.basename(file_path)} is for the simulator {other_simulator}, which "
-                                        f"{self.APP_NAME} doesn't support. The file was not opened.")
+                if self._refuse_unsupported(file_path, data, "The file was not opened."):
                     return
                 if data.get("application", "") == self.APP_NAME and not quiet:
                     if __package__ in (None, ""):
@@ -6251,9 +6247,18 @@ class MainWindowBase(QMainWindow):
         self.load_all_tabs()
         self.save_all_tabs()
 
+    def _refuse_unsupported(self, file_path, data, consequence):
+        """True, with a message, if the settings file needs something that this program can't do."""
+        problem = unsupported(data, self.APP_NAME)
+        if problem:
+            QMessageBox.warning(self, "Load Config", f"{os.path.basename(file_path)} {problem}. {consequence}")
+        return bool(problem)
+
     def _update_script_from_config(self, file_path, data):
         """Take the layout part of a settings file into the script edited in place (written on Create Model or
         Save, like every change in edit-in-place mode)."""
+        if self._refuse_unsupported(file_path, data, "Nothing was taken from it."):
+            return
         self.apply_config_update(data, os.path.dirname(os.path.abspath(file_path)))
         self._remember_script_config(file_path, data)
         dirty = self.script_has_unsaved_changes()
@@ -7231,6 +7236,9 @@ class MainWindowBase(QMainWindow):
             self._config_on_disk = (path, data)
 
     def _take_config_from_disk(self, path, data):
+        """Returns False if the file has something that this program can't do."""
+        if self._refuse_unsupported(path, data, "Nothing was taken from it."):
+            return False
         self.apply_config_update(data, os.path.dirname(os.path.abspath(path)))
         self._seen_config_on_disk(path, data)
         note = port_wall_note(self.saved_values, data.get("saved_values") or {})
@@ -7238,6 +7246,7 @@ class MainWindowBase(QMainWindow):
             f"Ports and layout settings taken from {shorten_path_for_display(path)}\n" + (note + "\n" if note else ""))
         if note:
             self.show_info_bar(note)
+        return True
 
     def check_config_on_disk(self, title):
         """Before the settings file that is open (or that of the script edited in place) is saved, and before a model is
@@ -7264,8 +7273,7 @@ class MainWindowBase(QMainWindow):
         clicked = box.clickedButton()
         if clicked is take:
             self.hide_info_bar()
-            self._take_config_from_disk(path, data)
-            return True
+            return self._take_config_from_disk(path, data)
         if clicked is keep:
             self.hide_info_bar()
             self._seen_config_on_disk(path, data)       # asked once for this change
