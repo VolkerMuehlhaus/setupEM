@@ -38,6 +38,10 @@ Each dated section below lists the new features first, then changed behaviour, t
 
 **Too much inductance removed at wide ports** (`scripts/combine_extend_snp.py`). The `_deembedded` files were wrong for ports much wider than long: the formula for the port inductance was made for narrow strips, 3 times too large for a port 10 times wider than long, 80 times at 50. The result then had a negative inductance at the port, and circuit models made from it could be unstable. Now the exact formula for a flat strip is used. For ports up to 3 times wider than long, the value changes by 8 % or less. The files without `_deembedded` in the name and calibrated ports at port walls are not affected. New models take this script from gds2palace, so they need the gds2palace version with the same fix; its change list says how to correct existing results without a new simulation.
 
+**Tube ports were de-embedded in models with port walls** (`scripts/combine_extend_snp.py`). A tube port stands for a real conductor, so its inductance belongs to the result. In models that also have port walls, an estimated inductance was removed from tube ports anyway. Only the `_deembedded` files of models with both kinds of ports change. New models take this script from gds2palace, so they need the gds2palace version with the same fix.
+
+**The `_deembedded` file says what was done at each port, also without port walls** (`scripts/combine_extend_snp.py`). Its first lines give the inductance that was removed at each port, or why nothing was removed. Before, only models with port walls had these lines. The first line of the `_dc` file says that its 0 Hz point is extrapolated. The S-parameters are the same as before. New models take this script from gds2palace, so they need the gds2palace version with the same change.
+
 # What's New - December 26, 2026 (setupEM 0.28.0)
 
 Needs gds2palace 0.18.0 or newer (it reads stackup format 4.0 and has the conductor model `'hybrid'`).
