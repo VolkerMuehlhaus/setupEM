@@ -6576,6 +6576,11 @@ class MainWindowBase(QMainWindow):
         if self.piece_set is None or row is None:
             return
         values = self.piece_set.effective_values(row)
+        folder = os.path.dirname(os.path.abspath(row["simcfg"]))
+        for key in FILE_KEYS:
+            # a file that the piece names relative to its folder: the tabs keep the file found when it was loaded
+            if same_path(values.get(key) or "", self.saved_values.get(key) or "", folder):
+                values[key] = self.saved_values[key]
         if any(self.saved_values.get(k) != v for k, v in values.items()):
             self.saved_values.update(values)
             self.load_all_tabs()

@@ -609,3 +609,42 @@ def test_window_opens_a_stacked_set(monkeypatch, app, messages, tmp_path):
     window._script_dirty = False
     window._config_baseline = None
     window.close()
+
+
+def test_files_that_a_piece_names_without_folder_are_found(monkeypatch, app, messages, tmp_path):
+    """chiplet_xml_composer writes "interposer.gds" and "interposer.xml" into a piece: the files next to its .simcfg.
+    The tabs have the files that were found, and the .simcfg keeps the short names."""
+    path = make_stacked_set(tmp_path)
+    folder = tmp_path / "assembly_split_pieces"
+
+    def names(piece):
+        values = json.load(open(folder / f"{piece}.simcfg"))["saved_values"]
+        return values["GdsFile"], values["SubstrateFile"]
+
+    for piece, stackup in (("interposer", STACKUP), ("U1", DIE_STACKUP)):
+        (folder / f"{piece}.xml").write_bytes(open(stackup, "rb").read())
+        data = json.load(open(folder / f"{piece}.simcfg"))
+        data["saved_values"].update(GdsFile=f"{piece}.gds", SubstrateFile=f"{piece}.xml")
+        json.dump(data, open(folder / f"{piece}.simcfg", "w"), indent=2)
+    window, module = open_window(monkeypatch)
+    tab = window.create_model_tab
+    monkeypatch.chdir(tmp_path)         # as when setupEM is started in another folder
+    window.load_configuration_from_file(path)
+
+    def in_the_tabs(piece):
+        for key, name in (("GdsFile", f"{piece}.gds"), ("SubstrateFile", f"{piece}.xml")):
+            assert os.path.isfile(window.saved_values[key])
+            assert os.path.samefile(window.saved_values[key], folder / name)
+
+    in_the_tabs("interposer")
+    tab.runs_table.selectRow(1)
+    in_the_tabs("U1")
+    window.saved_values["refined_cellsize"] = 3.0       # a change, so that the pieces are written again
+    window.load_all_tabs()
+    tab.runs_table.selectRow(0)
+    in_the_tabs("interposer")
+    assert window.saved_values["refined_cellsize"] == 3.0
+    assert names("interposer") == ("interposer.gds", "interposer.xml") and names("U1") == ("U1.gds", "U1.xml")
+    window._script_dirty = False
+    window._config_baseline = None
+    window.close()

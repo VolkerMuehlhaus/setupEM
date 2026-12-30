@@ -42,6 +42,8 @@ Each dated section below lists the new features first, then changed behaviour, t
 
 **The `_deembedded` file says what was done at each port, also without port walls** (`scripts/combine_extend_snp.py`). Its first lines give the inductance that was removed at each port, or why nothing was removed. Before, only models with port walls had these lines. The first line of the `_dc` file says that its 0 Hz point is extrapolated. The S-parameters are the same as before. New models take this script from gds2palace, so they need the gds2palace version with the same change.
 
+**An assembly split at the bumps: layout and stackup of a piece were not found.** chiplet_xml_composer names the files of a piece without their folder. After loading such a model, **Show layout** said "Load a GDSII file and XML stackup first" and **Show Stackup** said "Substrate file not found", although the files were there. The settings files keep their short names, so the folder of a model can still be copied.
+
 # What's New - December 26, 2026 (setupEM 0.28.0)
 
 Needs gds2palace 0.18.0 or newer (it reads stackup format 4.0 and has the conductor model `'hybrid'`).
