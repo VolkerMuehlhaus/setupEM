@@ -134,7 +134,7 @@ Note that stackup XML files for Palace/Elmer FEM simulation differ in some detai
 
 ### The stackups that come with setupEM
 
-**Browse...** starts in the folder with the IHP stackups that come with setupEM:
+**Browse...** starts in the folder with the stackups that come with setupEM:
 
 | File | Technology |
 |---|---|
@@ -142,8 +142,13 @@ Note that stackup XML files for Palace/Elmer FEM simulation differ in some detai
 | `SG13G2_FEM_300um_passi3D.xml` | SG13G2, conformal passivation around TopMetal2 |
 | `SG13CMOS5L_300um.xml` | SG13CMOS5L |
 | `IntM4TM2_FEM_300um.xml` | IntM4TM2 interposer |
+| `sky130A.xml` | SkyWater sky130A, LI to Metal5, planar passivation |
+| `sky130A_passi3D.xml` | SkyWater sky130A, conformal passivation around Metal5 |
+| `gf180mcuD.xml` | GlobalFoundries gf180mcuD (11 kÅ top metal), Metal1 to Metal5, planar passivation |
 
-All of them are for a total chip height of 300 µm, IHP's default. **For another height**, e.g. chips ordered at 200 µm, use the same file and enter 200 as override value of `total_thickness` (next section). The layers above the substrate stay the same, only the substrate thickness changes.
+The IHP stackups are for a total chip height of 300 µm, IHP's default. **For another height**, e.g. chips ordered at 200 µm, use the same file and enter 200 as override value of `total_thickness` (next section). The layers above the substrate stay the same, only the substrate thickness changes.
+
+The stackups for the open PDKs sky130A and gf180mcuD are for openEMS and for Palace or Elmer as EM solver, not for thermal models. Their `total_thickness` of 200 µm (also incl. the layers above the silicon) and the substrate resistivity of 10 Ω·cm are assumptions: set the values of your chips. The files have the native GDSII layers and datatypes of the PDKs. [Stackups for sky130A and gf180mcuD](stackups_sky130A_gf180mcuD.md) has the source of every value and the limits.
 
 The subfolder `previous` has the stackups of earlier setupEM versions. Saved projects that use one of them keep working; don't use them for new models.
 
