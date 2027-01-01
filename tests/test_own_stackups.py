@@ -106,9 +106,15 @@ def test_conformal_passivation_follows_metal5():
     assert [e.get("Layer") for e in root.iter("Layer") if e.get("Type") == "dielectric"] == ["900", "901"]
 
 
-@pytest.mark.parametrize("name", ["sky130A.xml", "sky130A_passi3D.xml", "gf180mcuD.xml"])
-def test_stackups_of_the_open_pdks_are_not_for_thermal_models(name):
-    assert ET.parse(os.path.join(STACKUP_DIR, name)).getroot().get("Simulators") == "FDTD FEM_EM"
+@pytest.mark.parametrize("name, simulators", [
+    ("sky130A.xml", "FDTD FEM_EM MOM"), ("gf180mcuD.xml", "FDTD FEM_EM MOM"),
+    ("sky130A_passi3D.xml", "FDTD FEM_EM")])       # MoM solvers need flat dielectrics without a drawn outline
+def test_simulators_of_the_open_pdk_stackups(name, simulators):
+    """Not for thermal models; MoM only for the planar files"""
+    root = ET.parse(os.path.join(STACKUP_DIR, name)).getroot()
+    assert root.get("Simulators") == simulators
+    drawn = [e for e in root.iter("Dielectric") if e.get("Boundary")] + list(root.iter("DerivedLayer"))
+    assert bool(drawn) == ("MOM" not in simulators)
 
 
 def test_set_of_pieces_finds_it(tmp_path):

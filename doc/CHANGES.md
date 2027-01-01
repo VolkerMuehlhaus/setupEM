@@ -26,6 +26,8 @@ Each dated section below lists the new features first, then changed behaviour, t
 
 **Stackups for sky130A and gf180mcuD.** setupEM now also comes with stackups for these open PDKs: `sky130A.xml`, `sky130A_passi3D.xml` (conformal passivation around Metal5) and `gf180mcuD.xml`, for openEMS and for Palace or Elmer as EM solver. MIM capacitors are not included: remove them from the layout, their vias would short the two metals. See [The stackups that come with setupEM](setupEM_userguide.md#the-stackups-that-come-with-setupem) and the [source of every value](stackups_sky130A_gf180mcuD.md).
 
+**Stackup files can name MoM solvers.** The Stackup Editor has a fourth check box **MoM** under **Made for simulators**, for a stackup that also fits planar method of moments solvers of other tools. `sky130A.xml` and `gf180mcuD.xml` are marked for them; setupEM itself makes no MoM models. gds2palace 0.18.0 prints a warning that it doesn't know `MOM`, and reads the file as before. See [File Description tab](setupEM_userguide.md#file-description-tab).
+
 **Model scripts on the command line.** `setupEM -simcfg model.py --continue-with-script` opens a model script to edit it in place, also in setupThermal.
 
 ## Changed
