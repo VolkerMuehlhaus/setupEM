@@ -5381,7 +5381,7 @@ class MainWindowBase(QMainWindow):
         self.web_gds2palace_action = QAction("github gds2palace", self)
         self.web_manual2_action = QAction("github setupEM", self)
         self.web_examples_action = QAction("Examples", self)
-        self.version_action = QAction("Version information...", self)
+        self.version_action = QAction("Check for updates...", self)
         self.web_gds2palace_action.triggered.connect(lambda: webbrowser.open("https://github.com/VolkerMuehlhaus/gds2palace_ihp_sg13g2"))
         self.web_manual1_action.triggered.connect(lambda: webbrowser.open("https://github.com/VolkerMuehlhaus/gds2palace_ihp_sg13g2/blob/main/doc/gds2palace_workflow_userguide.pdf"))
         self.web_manual2_action.triggered.connect(lambda: webbrowser.open("https://github.com/VolkerMuehlhaus/setupEM"))
@@ -5513,12 +5513,12 @@ class MainWindowBase(QMainWindow):
             "The installed gds2palace is older than what this version of "
             + getattr(self, "APP_NAME", "this application") + " expects, so these "
             "features are disabled for now:\n\n" + "\n".join(missing)
-            + "\n\nEverything else works as usual. To enable these features, update with Help > Version information, or "
+            + "\n\nEverything else works as usual. To enable these features, update with Help > Check for updates, or "
               "with:\n  pip install gds2palace --upgrade")
 
     # ---------- Versions and update ----------
     def show_version(self):
-        """Help > Version information: installed and newest versions, and the button for the update."""
+        """Help > Check for updates: installed and newest versions, and the button for the update."""
         if __package__ in (None, ""):
             from version_window import VersionWindow
         else:

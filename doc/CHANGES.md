@@ -2,7 +2,7 @@
 
 The main new features of the last months, with the version that brought them:
 
-- **Update with one click**: Help > Version information shows the newest versions and installs them (0.28.1)
+- **Update with one click**: Help > Check for updates shows the newest versions and installs them (0.28.1)
 - **Stackups for sky130A and gf180mcuD** (0.28.1)
 - **Stackup format 4.0 in the Stackup Editor**: layers for thermal models only, temperature coefficients, the kinds of simulation a stackup is for, thermal tables in °C (0.28.0)
 - **Temperatures in °C** in setupThermal and the field viewer, kelvin as a preference (0.28.0)
@@ -26,7 +26,7 @@ Needs gds2palace 0.18.1 or newer (new models take the corrected `combine_extend_
 
 ## New
 
-**Update with one click.** **Help > Version information** shows the installed and the newest versions of setupEM, gds2palace and gds_prepare_for_EM. If there is a newer one, **Update and restart** installs it and starts setupEM or setupThermal again with your model. Palace and Elmer stay as they are. See [Help menu and update](setupEM_userguide.md#help-menu-and-update).
+**Update with one click.** **Help > Check for updates**, until now called Version information, shows the installed and the newest versions of setupEM, gds2palace and gds_prepare_for_EM. If there is a newer one, **Update and restart** installs it and starts setupEM or setupThermal again with your model. Palace and Elmer stay as they are. See [Help menu and update](setupEM_userguide.md#help-menu-and-update).
 
 **Stackups for sky130A and gf180mcuD.** setupEM now also comes with stackups for these open PDKs: `sky130A.xml`, `sky130A_passi3D.xml` (conformal passivation around Metal5) and `gf180mcuD.xml`, for openEMS and for Palace or Elmer as EM solver. MIM capacitors are not included: remove them from the layout, their vias would short the two metals. See [The stackups that come with setupEM](setupEM_userguide.md#the-stackups-that-come-with-setupem) and the [source of every value](stackups_sky130A_gf180mcuD.md).
 
