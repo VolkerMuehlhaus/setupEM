@@ -148,7 +148,7 @@ Note that stackup XML files for Palace/Elmer FEM simulation differ in some detai
 
 The IHP stackups are for a total chip height of 300 µm, IHP's default. **For another height**, e.g. chips ordered at 200 µm, use the same file and enter 200 as override value of `total_thickness` (next section). The layers above the substrate stay the same, only the substrate thickness changes.
 
-The stackups for the open PDKs sky130A and gf180mcuD are for openEMS and for Palace or Elmer as EM solver, not for thermal models. Their `total_thickness` of 200 µm (also incl. the layers above the silicon) and the substrate resistivity of 10 Ω·cm are assumptions: set the values of your chips. The files have the native GDSII layers and datatypes of the PDKs. [Stackups for sky130A and gf180mcuD](stackups_sky130A_gf180mcuD.md) has the source of every value and the limits.
+The stackups for the open PDKs sky130A and gf180mcuD are for openEMS and for Palace or Elmer as EM solver, not for thermal models. The two planar ones are also marked for planar MoM solvers of other tools; setupEM makes no MoM models. Their `total_thickness` of 200 µm (also incl. the layers above the silicon) and the substrate resistivity of 10 Ω·cm are assumptions: set the values of your chips. The files have the native GDSII layers and datatypes of the PDKs. [Stackups for sky130A and gf180mcuD](stackups_sky130A_gf180mcuD.md) has the source of every value and the limits.
 
 These stackups have no MIM capacitors. **Remove MIM capacitors from a sky130A or gf180mcuD layout, or at least the vias on their top plate**: in the model, these vias would short the metals below and above the capacitor, without a warning.
 
@@ -610,7 +610,7 @@ A free-text description stored as a `<!-- File description: ... -->` XML comment
 
 <img src="./png/filedescription1.png" alt="filedescription" width="750">
 
-Below the description, **Made for simulators** ticks the kinds of simulation the stackup is made for (`Simulators` on `<Stackup>`, stackup format 4.0): **FDTD** (openEMS), **FEM (EM)** (Palace, Elmer EM models) and **FEM (thermal)** (setupThermal). Setting up a model of a kind that isn't ticked gives a warning; it still works. Leave all three empty if the file doesn't say.
+Below the description, **Made for simulators** ticks the kinds of simulation the stackup is made for (`Simulators` on `<Stackup>`, stackup format 4.0): **FDTD** (openEMS), **FEM (EM)** (Palace, Elmer EM models), **MoM** (planar method of moments solvers) and **FEM (thermal)** (setupThermal). Setting up a model of a kind that isn't ticked gives a warning; it still works. Leave all four empty if the file doesn't say.
 
 ### XML Preview tab
 

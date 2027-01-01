@@ -1,6 +1,6 @@
 # Stackups for sky130A and gf180mcuD
 
-`sky130A.xml`, `sky130A_passi3D.xml` and `gf180mcuD.xml` are nominal routing models of two open PDKs, for openEMS and for Palace or Elmer as EM solver. They are not validated against silicon. The files and this page were made with AI (Claude) and checked against the linked sources with a script.
+`sky130A.xml`, `sky130A_passi3D.xml` and `gf180mcuD.xml` are nominal routing models of two open PDKs, for openEMS and for Palace or Elmer as EM solver. The two planar ones, `sky130A.xml` and `gf180mcuD.xml`, are also marked for planar MoM solvers of other tools. They are not validated against silicon. The files and this page were made with AI (Claude) and checked against the linked sources with a script.
 
 z and t are the height above the silicon and the thickness. For a metal, R is the sheet resistance per square and σ = 1 / (R · t). For a via, R is the resistance of one cut and σ = t / (R · w²) with the cut size w, a uniform plug that includes the contact resistance. The height of a via follows from the metals below and above.
 
@@ -79,4 +79,4 @@ These values are not from the PDKs. Change them if you know better ones:
 
 **Remove MIM capacitors from the layout before the simulation, or at least the vias on their top plate.** The PDKs draw these vias on the same GDSII layer as the normal vias: Via3 in `capm` (89/44) and Via4 in `capm2` (97/44) for sky130A, Via4 in `FuseTop` (75/0) for gf180mcuD. The top plate is not in the stackups, so the vias would connect the metals below and above the capacitor: a short circuit, without a warning.
 
-The models start at LI (sky130A) and Metal1 (gf180mcuD). Devices, MIM capacitors, the redistribution layer, passivation openings and the thin liners between the oxide layers are not included. There are no thermal conductivities, so the files are not for thermal models (`Simulators="FDTD FEM_EM"`).
+The models start at LI (sky130A) and Metal1 (gf180mcuD). Devices, MIM capacitors, the redistribution layer, passivation openings and the thin liners between the oxide layers are not included. There are no thermal conductivities, so the files are not for thermal models. `Simulators` is `"FDTD FEM_EM MOM"`, and `"FDTD FEM_EM"` for `sky130A_passi3D.xml`: a MoM solver needs flat layers that extend sideways without limit, and the passivation of this file follows Metal5.
