@@ -4,6 +4,8 @@
 
 ## What's New
 
+- **Update with one click**: Help > Version information shows the newest versions and installs them
+- **Stackups for sky130A and gf180mcuD**
 - **Stackup format 4.0 in the Stackup Editor**: layers for thermal models only, temperature coefficients, the kinds of simulation a stackup is for
 - **Temperatures in °C** in setupThermal and the field viewer, kelvin as a preference
 - **Stackups for IHP's default chip height of 300 µm**, other heights with a stackup override
