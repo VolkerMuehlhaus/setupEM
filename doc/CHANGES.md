@@ -24,7 +24,7 @@ Each dated section below lists the new features first, then changed behaviour, t
 
 **Update with one click.** **Help > Version information** shows the installed and the newest versions of setupEM, gds2palace and gds_prepare_for_EM. If there is a newer one, **Update and restart** installs it and starts setupEM or setupThermal again with your model. Palace and Elmer stay as they are. See [Help menu and update](setupEM_userguide.md#help-menu-and-update).
 
-**Stackups for sky130A and gf180mcuD.** setupEM now also comes with stackups for these open PDKs: `sky130A.xml`, `sky130A_passi3D.xml` (conformal passivation around Metal5) and `gf180mcuD.xml`, for openEMS and for Palace or Elmer as EM solver. See [The stackups that come with setupEM](setupEM_userguide.md#the-stackups-that-come-with-setupem) and the [source of every value](stackups_sky130A_gf180mcuD.md).
+**Stackups for sky130A and gf180mcuD.** setupEM now also comes with stackups for these open PDKs: `sky130A.xml`, `sky130A_passi3D.xml` (conformal passivation around Metal5) and `gf180mcuD.xml`, for openEMS and for Palace or Elmer as EM solver. MIM capacitors are not included: remove them from the layout, their vias would short the two metals. See [The stackups that come with setupEM](setupEM_userguide.md#the-stackups-that-come-with-setupem) and the [source of every value](stackups_sky130A_gf180mcuD.md).
 
 **Model scripts on the command line.** `setupEM -simcfg model.py --continue-with-script` opens a model script to edit it in place, also in setupThermal.
 

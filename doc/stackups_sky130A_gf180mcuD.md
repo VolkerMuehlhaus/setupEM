@@ -43,7 +43,7 @@ The open_pdks values are those that Magic uses for the extraction. They were [re
 
 **Passivation.** KPEX has a thin [oxide](https://github.com/iic-jku/kpex/blob/b25dce2d1e923814490fde5cd812c207556b0c47/scripts/gen_tech_pb/sky130A.py#L295) (0.09 µm on top of Metal5, 0.07 µm at the sides) and a [nitride](https://github.com/iic-jku/kpex/blob/b25dce2d1e923814490fde5cd812c207556b0c47/scripts/gen_tech_pb/sky130A.py#L300) with εr 7.5 (0.54 µm on top, 0.3777 µm at the sides, 0.4223 µm where there is no Metal5).
 
-- `sky130A.xml` has flat films at the height over Metal5: oxide up to 0.09 µm above Metal5, then 0.54 µm nitride. This gives more capacitance between neighbouring Metal5 lines than the conformal model (14 % in Palace and 16 % in openEMS at 20 GHz, for two 8 µm lines with a gap of 4 µm and no ground plane).
+- `sky130A.xml` has flat films at the height over Metal5: oxide up to 0.09 µm above Metal5, then 0.54 µm nitride. This gives more capacitance between neighbouring Metal5 lines than the conformal model (14 % in Palace and 16 % in openEMS at 20 GHz, for two 8 µm lines with a gap of 4 µm and no ground plane, without a mesh study).
 - `sky130A_passi3D.xml` follows the shape of Metal5. The oxide ends at the bottom of Metal5, the nitride is 0.4223 µm thick beside the metal. Around Metal5, the thin oxide is counted as nitride (0.63 µm on top, 0.4477 µm at the sides). `air_thickness` counts from the top of the passivation over Metal5. Use it for inductors and coupled lines on Metal5.
 
 ## gf180mcuD
@@ -76,5 +76,7 @@ These values are not from the PDKs. Change them if you know better ones:
 - No loss tangent in the oxide and the nitride.
 
 ## Limits
+
+**Remove MIM capacitors from the layout before the simulation, or at least the vias on their top plate.** The PDKs draw these vias on the same GDSII layer as the normal vias: Via3 in `capm` (89/44) and Via4 in `capm2` (97/44) for sky130A, Via4 in `FuseTop` (75/0) for gf180mcuD. The top plate is not in the stackups, so the vias would connect the metals below and above the capacitor: a short circuit, without a warning.
 
 The models start at LI (sky130A) and Metal1 (gf180mcuD). Devices, MIM capacitors, the redistribution layer, passivation openings and the thin liners between the oxide layers are not included. There are no thermal conductivities, so the files are not for thermal models (`Simulators="FDTD FEM_EM"`).

@@ -130,7 +130,7 @@ The **Show stackup** button visualizes the chosen stackup and its material prope
 
 <img src="./png/showstackup3.png" alt="stackup" width="750">
 
-Note that stackup XML files for Palace/Elmer FEM simulation differ in some details (e.g. MIM modeling) from the XML used for the openEMS flow - each is optimized for its own solver. Using an openEMS stackup here can cause meshing errors; using this FEM stackup for openEMS can slow simulation down. A stackup can name the simulators it is made for (`Simulators` in stackup format 4.0); if it doesn't name the one you chose, a note under the stackup file says so.
+Note that stackup XML files for Palace/Elmer FEM simulation differ in some details (e.g. MIM modeling) from the XML used for the openEMS flow - each is optimized for its own solver. Using an openEMS stackup here can cause meshing errors; using this FEM stackup for openEMS can slow simulation down. A stackup can name the simulators it is made for (`Simulators` in stackup format 4.0); if it doesn't name the one you chose, a note under the stackup file says so. The sky130A and gf180mcuD stackups that come with setupEM are made for both solvers.
 
 ### The stackups that come with setupEM
 
@@ -149,6 +149,8 @@ Note that stackup XML files for Palace/Elmer FEM simulation differ in some detai
 The IHP stackups are for a total chip height of 300 µm, IHP's default. **For another height**, e.g. chips ordered at 200 µm, use the same file and enter 200 as override value of `total_thickness` (next section). The layers above the substrate stay the same, only the substrate thickness changes.
 
 The stackups for the open PDKs sky130A and gf180mcuD are for openEMS and for Palace or Elmer as EM solver, not for thermal models. Their `total_thickness` of 200 µm (also incl. the layers above the silicon) and the substrate resistivity of 10 Ω·cm are assumptions: set the values of your chips. The files have the native GDSII layers and datatypes of the PDKs. [Stackups for sky130A and gf180mcuD](stackups_sky130A_gf180mcuD.md) has the source of every value and the limits.
+
+These stackups have no MIM capacitors. **Remove MIM capacitors from a sky130A or gf180mcuD layout, or at least the vias on their top plate**: in the model, these vias would short the metals below and above the capacitor, without a warning.
 
 The subfolder `previous` has the stackups of earlier setupEM versions. Saved projects that use one of them keep working; don't use them for new models.
 

@@ -2,9 +2,9 @@
 <Stackup schemaVersion="4.0" Simulators="FDTD FEM_EM">
   <!-- Created/modified using the XML Stackup Editor in Stackup Editor -->
   <!-- ============================================================ -->
-  <!-- sky130A stackup for EM models with openEMS and with Palace or Elmer: LI to Metal5, conformal passivation around Metal5. No devices, MIM capacitors, RDL or passivation openings. -->
+  <!-- sky130A stackup for EM models with openEMS and with Palace or Elmer: LI to Metal5, conformal passivation around Metal5. No devices, MIM capacitors, RDL or passivation openings. Remove MIM capacitors from the layout, or the vias on their top plate: they would short the two metals. -->
   <!-- Parameters: air_thickness and total_thickness (incl. BEOL). Native GDSII layers and datatypes. -->
-  <!-- Last changed: 2026-12-31 -->
+  <!-- Last changed: 2027-01-01 -->
   <!-- ============================================================ -->
   <!-- SPDX-FileCopyrightText: 2026 IIC-OSIC-TOOLS contributors -->
   <!-- SPDX-License-Identifier: Apache-2.0 -->
