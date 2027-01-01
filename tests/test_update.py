@@ -176,6 +176,18 @@ def test_a_newer_palace_is_shown_but_not_updated(open_window, latest, packages):
     assert window.packages == packages and window.update_button.isHidden() == (not packages)
 
 
+def test_the_window_gets_the_height_of_its_text(open_window):
+    """The warning of Qt about a first height that is too small comes only with real windows on Windows, not here"""
+    window = open_window(HAVE)
+    window.status.setText("Looking for newer versions ...")
+    window.adjustSize()
+    window.show()
+    QApplication.processEvents()
+    low = window.height()
+    window.show_newest(LATEST)
+    assert window.height() == window.layout().totalHeightForWidth(window.width()) > low
+
+
 def test_the_button(open_window, monkeypatch):
     main, started, told = open_window.main, [], []
     monkeypatch.setattr(version_window, "run_update", lambda *what: started.append(what))

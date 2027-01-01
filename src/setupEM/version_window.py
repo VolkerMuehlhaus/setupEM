@@ -126,7 +126,15 @@ class VersionWindow(QDialog):
         if self.new_palace(latest):
             text += "\n\n" + NEW_PALACE
         self.status.setText(text)
-        self.adjustSize()
+        self._fit_height()
+
+    def _fit_height(self):
+        """adjustSize() for the wrapped texts: it asks for a height that is too small for them first, and Qt then
+        prints a warning on Windows."""
+        layout = self.layout()
+        layout.invalidate()
+        width = self.sizeHint().width()
+        self.resize(width, layout.totalHeightForWidth(width))
 
     def new_palace(self, latest):
         return bool(update.newer({name: self.have[name] for name in update.SHOWN if name in self.have}, latest))
