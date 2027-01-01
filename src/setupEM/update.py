@@ -17,7 +17,7 @@
 ########################################################################
 """A newer setupEM: is there one on PyPI, can it be installed here, and the update itself. No Qt.
 
-The window Help > Version information (version_window.py) asks installed(), newest() and why_not(). Its button closes
+The window Help > Check for updates (version_window.py) asks installed(), newest() and why_not(). Its button closes
 setupEM (or setupThermal) and runs this file as a program of its own, because Windows doesn't replace the start programs
 while they run:
 
@@ -193,7 +193,7 @@ def update(packages, program="setupEM", model=None):
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(prog="update.py", description="Update setupEM. Started by Help > Version information.")
+    parser = argparse.ArgumentParser(prog="update.py", description="Update setupEM. Started by Help > Check for updates.")
     parser.add_argument("--program", choices=PROGRAMS[:2], default="setupEM", help="what to start afterwards")
     parser.add_argument("--wait", type=int, metavar="PID", help="Windows: first wait until this program is closed")
     parser.add_argument("--pause", action="store_true", help="after an error, wait for Enter before the window closes")

@@ -1,6 +1,6 @@
 # setupEM and setupThermal User's Guide
 
-Document version: 2026-12-26, setupEM 0.28.0
+Document version: 2027-01-01, setupEM 0.28.1
 
 ## Contents
 [What's New](#whats-new)  
@@ -51,6 +51,8 @@ Document version: 2026-12-26, setupEM 0.28.0
 
 This chapter gives a brief overview of the major features of the last months. For the complete, dated change log, see [`CHANGES.md`](CHANGES.md).
 
+- **Update with one click**: Help > Check for updates shows the newest versions and installs them — see "[Help menu and update](#help-menu-and-update)".
+- **Stackups for sky130A and gf180mcuD** — see "[The stackups that come with setupEM](#the-stackups-that-come-with-setupem)".
 - **Stackup format 4.0 in the Stackup Editor**: layers for thermal models only, temperature coefficients, the kinds of simulation a stackup is for, thermal tables in °C — see chapter "[The Stackup Editor](#the-stackup-editor)".
 - **Temperatures in °C** in setupThermal and the field viewer, kelvin as a preference (File > Preferences > Units); settings and result files stay in kelvin — see chapter "[setupThermal](#setupthermal)".
 - **Stackups for IHP's default chip height of 300 µm**: one file per technology and passivation, other heights with a stackup override — see "[The stackups that come with setupEM](#the-stackups-that-come-with-setupem)".
@@ -418,9 +420,9 @@ The **Units** tab sets the temperature unit, °C (the default) or K. In setupThe
 
 ## Help menu and update
 
-Links to relevant documentation. **Help > Version information** shows the installed versions and looks for newer ones on PyPI, in setupEM and in setupThermal.
+Links to relevant documentation. **Help > Check for updates** shows the installed versions and looks for newer ones on PyPI, in setupEM and in setupThermal.
 
-<img src="./png/version1.png" alt="Version information with a newer version" width="500">
+<img src="./png/version1.png" alt="Check for updates with a newer version" width="500">
 
 If there is a newer version, **Update and restart** closes the program, installs the new version and starts the program again with the model that was open. It asks about unsaved changes first. On Windows, a window shows the progress. Close the other windows too, such as the Stackup Editor: the update waits for them. Let running simulations finish first.
 

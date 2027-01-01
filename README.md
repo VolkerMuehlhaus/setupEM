@@ -4,6 +4,8 @@
 
 ## What's New
 
+- **Update with one click**: Help > Check for updates shows the newest versions and installs them
+- **Stackups for sky130A and gf180mcuD**
 - **Stackup format 4.0 in the Stackup Editor**: layers for thermal models only, temperature coefficients, the kinds of simulation a stackup is for
 - **Temperatures in °C** in setupThermal and the field viewer, kelvin as a preference
 - **Stackups for IHP's default chip height of 300 µm**, other heights with a stackup override
@@ -109,7 +111,7 @@ No script installs Elmer: download it from [elmerfem.org](https://www.elmerfem.o
 
 ### Updating
 
-In setupEM or setupThermal, **Help > Version information** shows the installed and the newest versions. If there is a newer one, **Update and restart** installs it and opens your model again, see [Help menu and update](doc/setupEM_userguide.md#help-menu-and-update) in the User's Guide.
+In setupEM or setupThermal, **Help > Check for updates** shows the installed and the newest versions. If there is a newer one, **Update and restart** installs it and opens your model again, see [Help menu and update](doc/setupEM_userguide.md#help-menu-and-update) in the User's Guide.
 
 Versions up to 0.28.0 don't have this button. There, close setupEM and run the installation script again: it keeps what is installed and updates it. Or use pip:
 

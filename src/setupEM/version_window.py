@@ -15,7 +15,7 @@
 # limitations under the License.
 #
 ########################################################################
-"""Help > Version information: the installed versions, the newest ones on PyPI, and a button that updates setupEM.
+"""Help > Check for updates: the installed versions, the newest ones on PyPI, and a button that updates setupEM.
 
 PyPI is asked when this window opens, in a thread, and at no other time. What can be updated and how: update.py.
 The same window for setupEM and setupThermal, which come in one package.
@@ -53,7 +53,7 @@ class VersionWindow(QDialog):
     def __init__(self, main_window):
         super().__init__(main_window)
         self.setAttribute(Qt.WA_DeleteOnClose)
-        self.setWindowTitle("Version information")
+        self.setWindowTitle("Check for updates")
         self.main_window = main_window
         self.have = update.installed()
         self.packages = []

@@ -1,4 +1,4 @@
-# Help > Version information (version_window.py) and the update (update.py). Nothing is installed and PyPI is not asked.
+# Help > Check for updates (version_window.py) and the update (update.py). Nothing is installed and PyPI is not asked.
 #
 # Run from the repo root:   python -m pytest tests
 
