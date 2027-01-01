@@ -288,3 +288,13 @@ def test_join_pieces_command_line(capsys, tmp_path):
     assert join_pieces.main([write_config(tmp_path / "single.simcfg")]) == 1
     captured = capsys.readouterr()
     assert "not a split region" in captured.err and captured.out == ""
+
+
+def test_the_tests_have_their_own_settings():
+    """conftest.py: the lists of recent files of the user stay as they are"""
+    import tempfile
+    from setupEM import setup_common, stackupEditor
+    own = os.path.realpath(tempfile.gettempdir())
+    for module in (setup_common, stackupEditor):
+        store = module.QSettings(module.RECENT_FILES_ORG, "tests")
+        assert os.path.realpath(store.fileName()).startswith(own)
