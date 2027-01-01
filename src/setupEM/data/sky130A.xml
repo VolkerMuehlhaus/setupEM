@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Stackup schemaVersion="4.0" Simulators="FDTD FEM_EM">
+  <!-- Created/modified using the XML Stackup Editor in Stackup Editor -->
+  <!-- ============================================================ -->
+  <!-- sky130A stackup for EM models with openEMS and with Palace or Elmer: LI to Metal5, flat passivation. No devices, MIM capacitors, RDL or passivation openings. -->
+  <!-- Parameters: air_thickness and total_thickness (incl. BEOL). Native GDSII layers and datatypes. -->
+  <!-- Last changed: 2026-12-31 -->
+  <!-- ============================================================ -->
+  <!-- SPDX-FileCopyrightText: 2026 IIC-OSIC-TOOLS contributors -->
+  <!-- SPDX-License-Identifier: Apache-2.0 -->
+  <!-- Source of every value: doc/stackups_sky130A_gf180mcuD.md in the setupEM repository. Not validated against silicon. -->
+  <!-- Stackup format 4.0 (Simulators) needs gds2palace 0.18.0 or gds2openEMS 0.12.0, or newer. -->
+  <Variables>
+    <Variable Name="air_thickness" Value="100" Min="1" Description="air above the passivation" />
+    <Variable Name="total_thickness" Value="200" Min="10" Description="total thickness incl. BEOL" />
+    <Variable Name="bulk_thickness" Value="=total_thickness-7.2611" />
+  </Variables>
+  <Materials>
+    <Material Name="LI" Type="Conductor" Conductivity="781250" Color="428ccd" />
+    <Material Name="Mcon" Type="Conductor" Conductivity="1265022" Color="d39143" /> <!-- Assumed uniform plug including contact resistance -->
+    <Material Name="Metal1" Type="Conductor" Conductivity="22222222" Color="428ccd" />
+    <Material Name="Via1" Type="Conductor" Conductivity="2666667" Color="d39143" /> <!-- Assumed uniform plug including contact resistance -->
+    <Material Name="Metal2" Type="Conductor" Conductivity="22222222" Color="428ccd" />
+    <Material Name="Via2" Type="Conductor" Conductivity="3079179" Color="d39143" /> <!-- Assumed uniform plug including contact resistance -->
+    <Material Name="Metal3" Type="Conductor" Conductivity="25179403" Color="428ccd" />
+    <Material Name="Via3" Type="Conductor" Conductivity="2859238" Color="d39143" /> <!-- Assumed uniform plug including contact resistance -->
+    <Material Name="Metal4" Type="Conductor" Conductivity="25179403" Color="428ccd" />
+    <Material Name="Via4" Type="Conductor" Conductivity="2076480" Color="d39143" /> <!-- Assumed uniform plug including contact resistance -->
+    <Material Name="Metal5" Type="Conductor" Conductivity="27367269" Color="428ccd" />
+    <Material Name="Substrate" Type="Semiconductor" Permittivity="11.9" Conductivity="10" DielectricLossTangent="0" Color="01e0ff" /> <!-- Assumed Si, 10 ohm cm, no separate epi -->
+    <Material Name="Oxide" Type="Dielectric" Permittivity="4.1" DielectricLossTangent="0" Color="fffcad" /> <!-- Assumed uniform planar oxide, no dielectric loss -->
+    <Material Name="Nitride" Type="Dielectric" Permittivity="7.5" DielectricLossTangent="0" Color="a0a0f0" /> <!-- Assumed lossless -->
+    <Material Name="AIR" Type="Dielectric" Permittivity="1" DielectricLossTangent="0" Color="d0d0d0" /> <!-- Assumed free air, no package -->
+  </Materials>
+  <ELayers LengthUnit="um">
+    <Dielectrics>
+      <Dielectric Name="AIR" Reference="Nitride" ReferenceEdge="Top" Material="AIR" Thickness="=air_thickness" />
+      <Dielectric Name="Nitride" Reference="Oxide" ReferenceEdge="Top" Material="Nitride" Thickness="0.54" /> <!-- Assumed flat at over-metal height -->
+      <Dielectric Name="Oxide" Reference="Substrate" ReferenceEdge="Top" Material="Oxide" Thickness="6.7211" /> <!-- Assumed planar IMD including passivation oxide -->
+      <Dielectric Name="Substrate" Material="Substrate" Thickness="=bulk_thickness" /> <!-- total_thickness minus Oxide and Nitride -->
+    </Dielectrics>
+    <Layers>
+      <Layer Name="Metal5" Type="conductor" Reference="Substrate" ReferenceEdge="Top" Material="Metal5" Layer="72" Datatype="20" Zmin="5.3711" Zmax="6.6311" />
+      <Layer Name="Via4" Type="via" Reference="Substrate" ReferenceEdge="Top" Material="Via4" Layer="71" Datatype="44" Zmin="4.8661" Zmax="5.3711" />
+      <Layer Name="Metal4" Type="conductor" Reference="Substrate" ReferenceEdge="Top" Material="Metal4" Layer="71" Datatype="20" Zmin="4.0211" Zmax="4.8661" />
+      <Layer Name="Via3" Type="via" Reference="Substrate" ReferenceEdge="Top" Material="Via3" Layer="70" Datatype="44" Zmin="3.6311" Zmax="4.0211" />
+      <Layer Name="Metal3" Type="conductor" Reference="Substrate" ReferenceEdge="Top" Material="Metal3" Layer="70" Datatype="20" Zmin="2.7861" Zmax="3.6311" />
+      <Layer Name="Via2" Type="via" Reference="Substrate" ReferenceEdge="Top" Material="Via2" Layer="69" Datatype="44" Zmin="2.3661" Zmax="2.7861" />
+      <Layer Name="Metal2" Type="conductor" Reference="Substrate" ReferenceEdge="Top" Material="Metal2" Layer="69" Datatype="20" Zmin="2.0061" Zmax="2.3661" />
+      <Layer Name="Via1" Type="via" Reference="Substrate" ReferenceEdge="Top" Material="Via1" Layer="68" Datatype="44" Zmin="1.7361" Zmax="2.0061" />
+      <Layer Name="Metal1" Type="conductor" Reference="Substrate" ReferenceEdge="Top" Material="Metal1" Layer="68" Datatype="20" Zmin="1.3761" Zmax="1.7361" />
+      <Layer Name="Mcon" Type="via" Reference="Substrate" ReferenceEdge="Top" Material="Mcon" Layer="67" Datatype="44" Zmin="1.0361" Zmax="1.3761" />
+      <Layer Name="LI" Type="conductor" Reference="Substrate" ReferenceEdge="Top" Material="LI" Layer="67" Datatype="20" Zmin="0.9361" Zmax="1.0361" />
+    </Layers>
+  </ELayers>
+</Stackup>

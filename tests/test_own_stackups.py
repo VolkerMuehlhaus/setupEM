@@ -1,8 +1,10 @@
-# The stackups that come with setupEM: new models get the 300 um files, those of earlier versions are in
+# The stackups that come with setupEM: new models get the 300 um files (IHP) and the files of the open PDKs sky130A
+# and gf180mcuD, those of earlier versions are in
 # data/previous, and a saved project or script that names one in setupEM's data folder finds it there.
 
 import json
 import os
+import xml.etree.ElementTree as ET
 
 import pytest
 
@@ -10,12 +12,13 @@ from setupEM.config_update import PREVIOUS_STACKUP_DIR, STACKUP_DIR, own_stackup
 from setupEM.setup_common import resolve_missing_file_paths
 from gds2palace import stackup_reader
 
-CURRENT = ["IntM4TM2_FEM_300um.xml", "SG13CMOS5L_300um.xml", "SG13G2_FEM_300um.xml", "SG13G2_FEM_300um_passi3D.xml"]
+CURRENT = ["IntM4TM2_FEM_300um.xml", "SG13CMOS5L_300um.xml", "SG13G2_FEM_300um.xml", "SG13G2_FEM_300um_passi3D.xml",
+           "gf180mcuD.xml", "sky130A.xml", "sky130A_passi3D.xml"]
 PREVIOUS = ["IntM4TM2_FEM_250um.xml", "SG13CMOS5L_200um.xml", "SG13G2_100um.xml", "SG13G2_200um.xml",
             "SG13G2_FEM_200um.xml", "SG13G2_FEM_200um_passi3D.xml", "SG13G2_nosub.xml"]
 
 
-def test_only_the_300um_stackups_are_offered():
+def test_only_the_current_stackups_are_offered():
     assert sorted(f for f in os.listdir(STACKUP_DIR) if f.endswith(".xml")) == CURRENT
     assert sorted(os.listdir(PREVIOUS_STACKUP_DIR)) == PREVIOUS
 
@@ -57,6 +60,55 @@ def test_200um_by_override_is_the_previous_stackup():
     for end in ("", "_passi3D"):
         assert heights(os.path.join(STACKUP_DIR, f"SG13G2_FEM_300um{end}.xml"), total_thickness=200, air_thickness=200) \
             == heights(os.path.join(PREVIOUS_STACKUP_DIR, f"SG13G2_FEM_200um{end}.xml"))
+
+
+# Metal z above the silicon and native GDSII layer/datatype, see doc/stackups_sky130A_gf180mcuD.md
+SKY130A = {"LI": (0.9361, 1.0361, 67, 20), "Mcon": (1.0361, 1.3761, 67, 44), "Metal1": (1.3761, 1.7361, 68, 20),
+           "Via1": (1.7361, 2.0061, 68, 44), "Metal2": (2.0061, 2.3661, 69, 20), "Via2": (2.3661, 2.7861, 69, 44),
+           "Metal3": (2.7861, 3.6311, 70, 20), "Via3": (3.6311, 4.0211, 70, 44), "Metal4": (4.0211, 4.8661, 71, 20),
+           "Via4": (4.8661, 5.3711, 71, 44), "Metal5": (5.3711, 6.6311, 72, 20)}
+GF180MCUD = {"Metal1": (1.23, 1.78, 34, 0), "Via1": (1.78, 2.38, 35, 0), "Metal2": (2.38, 2.93, 36, 0),
+             "Via2": (2.93, 3.53, 38, 0), "Metal3": (3.53, 4.08, 42, 0), "Via3": (4.08, 4.68, 40, 0),
+             "Metal4": (4.68, 5.23, 46, 0), "Via4": (5.23, 6.13, 41, 0), "Metal5": (6.13, 7.3225, 81, 0)}
+
+
+@pytest.mark.parametrize("overrides", [{}, {"total_thickness": 100, "air_thickness": 1}])
+@pytest.mark.parametrize("name, layers", [("sky130A.xml", SKY130A), ("sky130A_passi3D.xml", SKY130A),
+                                          ("gf180mcuD.xml", GF180MCUD)])
+def test_stackups_of_the_open_pdks(name, layers, overrides):
+    """Heights and GDSII layers; total_thickness (default 200) goes up to the top of the passivation over Metal5"""
+    path = os.path.join(STACKUP_DIR, name)
+    _, dielectrics, metals = stackup_reader.read_substrate(path, variable_overrides=overrides)
+    films = {d.name: d for d in dielectrics.dielectrics}
+    silicon = films["Substrate"].zmax
+    drawn = {m.name: (round(m.zmin - silicon, 4), round(m.zmax - silicon, 4), *stackup_reader.split_layer_id(m.layernum))
+             for m in metals.metals if not m.is_dielectric}
+    assert drawn == layers
+    bottom, total = films["Substrate"].zmin, overrides.get("total_thickness", 200)
+    passivation = {m.name: m for m in metals.metals if m.is_dielectric}
+    if name == "sky130A_passi3D.xml":
+        assert films["AIR"].zmin - silicon == pytest.approx(5.3711 + 0.4223)
+        top, sides = passivation["Nitride_above_M5"], passivation["Nitride_sides_M5"]
+        assert (top.zmin - silicon, top.zmax - bottom) == pytest.approx((6.6311, total))
+        assert (sides.zmin - silicon, sides.zmax - silicon) == pytest.approx((5.3711, 6.6311))
+    else:
+        assert not passivation
+        assert films["AIR"].zmin - bottom == pytest.approx(total)
+    assert films["AIR"].zmax - bottom == pytest.approx(total + overrides.get("air_thickness", 100))
+
+
+def test_conformal_passivation_follows_metal5():
+    """The nitride is made from Metal5 (72/20), 0.07 um oxide and 0.3777 um nitride wider at each side"""
+    root = ET.parse(os.path.join(STACKUP_DIR, "sky130A_passi3D.xml")).getroot()
+    derived = [(d.get("Layer"), d.get("Operation"), d.get("Oversize"),
+                [(o.get("Layer"), o.get("Datatype")) for o in d.iter("Operand")]) for d in root.iter("DerivedLayer")]
+    assert derived == [("900", "SIZE", "=0.07+0.3777", [("72", "20")]), ("901", "NOT", None, [("900", None), ("72", "20")])]
+    assert [e.get("Layer") for e in root.iter("Layer") if e.get("Type") == "dielectric"] == ["900", "901"]
+
+
+@pytest.mark.parametrize("name", ["sky130A.xml", "sky130A_passi3D.xml", "gf180mcuD.xml"])
+def test_stackups_of_the_open_pdks_are_not_for_thermal_models(name):
+    assert ET.parse(os.path.join(STACKUP_DIR, name)).getroot().get("Simulators") == "FDTD FEM_EM"
 
 
 def test_set_of_pieces_finds_it(tmp_path):
