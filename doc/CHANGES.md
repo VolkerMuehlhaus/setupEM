@@ -20,6 +20,12 @@ The main new features of the last months, with the version that brought them:
 
 Each dated section below lists the new features first, then changed behaviour, then fixes.
 
+# What's New - not released yet
+
+## Fixes
+
+**Stackup `sky130A_passi3D.xml`: nitride around Metal5.** Two thicknesses were exchanged: the nitride is 0.4223 µm thick at the sides of Metal5 and 0.3777 µm where there is no Metal5. Models made with the file of 0.28.1 have slightly too much capacitance between neighbouring Metal5 lines. `sky130A.xml` is not affected. See [sky130A](stackups_sky130A_gf180mcuD.md#sky130a).
+
 # What's New - January 1, 2027 (setupEM 0.28.1)
 
 Needs gds2palace 0.18.1 or newer (new models take the corrected `combine_extend_snp.py` from it).
