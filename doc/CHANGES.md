@@ -20,7 +20,7 @@ The main new features of the last months, with the version that brought them:
 
 Each dated section below lists the new features first, then changed behaviour, then fixes.
 
-# What's New - not released yet
+# What's New - January 2, 2027 (setupEM 0.28.2)
 
 ## Fixes
 

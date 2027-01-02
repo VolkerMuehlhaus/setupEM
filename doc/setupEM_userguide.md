@@ -1,6 +1,6 @@
 # setupEM and setupThermal User's Guide
 
-Document version: 2027-01-01, setupEM 0.28.1
+Document version: 2027-01-02, setupEM 0.28.2
 
 ## Contents
 [What's New](#whats-new)  
