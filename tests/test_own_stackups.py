@@ -87,7 +87,7 @@ def test_stackups_of_the_open_pdks(name, layers, overrides):
     bottom, total = films["Substrate"].zmin, overrides.get("total_thickness", 200)
     passivation = {m.name: m for m in metals.metals if m.is_dielectric}
     if name == "sky130A_passi3D.xml":
-        assert films["AIR"].zmin - silicon == pytest.approx(5.3711 + 0.4223)
+        assert films["AIR"].zmin - silicon == pytest.approx(5.3711 + 0.3777)
         top, sides = passivation["Nitride_above_M5"], passivation["Nitride_sides_M5"]
         assert (top.zmin - silicon, top.zmax - bottom) == pytest.approx((6.6311, total))
         assert (sides.zmin - silicon, sides.zmax - silicon) == pytest.approx((5.3711, 6.6311))
@@ -98,11 +98,11 @@ def test_stackups_of_the_open_pdks(name, layers, overrides):
 
 
 def test_conformal_passivation_follows_metal5():
-    """The nitride is made from Metal5 (72/20), 0.07 um oxide and 0.3777 um nitride wider at each side"""
+    """The nitride is made from Metal5 (72/20), 0.07 um oxide and 0.4223 um nitride wider at each side"""
     root = ET.parse(os.path.join(STACKUP_DIR, "sky130A_passi3D.xml")).getroot()
     derived = [(d.get("Layer"), d.get("Operation"), d.get("Oversize"),
                 [(o.get("Layer"), o.get("Datatype")) for o in d.iter("Operand")]) for d in root.iter("DerivedLayer")]
-    assert derived == [("900", "SIZE", "=0.07+0.3777", [("72", "20")]), ("901", "NOT", None, [("900", None), ("72", "20")])]
+    assert derived == [("900", "SIZE", "=0.07+0.4223", [("72", "20")]), ("901", "NOT", None, [("900", None), ("72", "20")])]
     assert [e.get("Layer") for e in root.iter("Layer") if e.get("Type") == "dielectric"] == ["900", "901"]
 
 
