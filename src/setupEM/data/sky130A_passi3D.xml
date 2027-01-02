@@ -4,7 +4,7 @@
   <!-- ============================================================ -->
   <!-- sky130A stackup for EM models with openEMS and with Palace or Elmer: LI to Metal5, conformal passivation around Metal5. No devices, MIM capacitors, RDL or passivation openings. Remove MIM capacitors from the layout, or the vias on their top plate: they would short the two metals. -->
   <!-- Parameters: air_thickness and total_thickness (incl. BEOL). Native GDSII layers and datatypes. -->
-  <!-- Last changed: 2027-01-01 -->
+  <!-- Last changed: 2027-01-02 -->
   <!-- ============================================================ -->
   <!-- SPDX-FileCopyrightText: 2026 IIC-OSIC-TOOLS contributors -->
   <!-- SPDX-License-Identifier: Apache-2.0 -->
@@ -34,13 +34,13 @@
   </Materials>
   <ELayers LengthUnit="um">
     <Dielectrics>
-      <Dielectric Name="AIR" Reference="Nitride" ReferenceEdge="Top" Material="AIR" Thickness="=air_thickness+1.4677" /> <!-- air_thickness counts from the top of the passivation over Metal5 -->
-      <Dielectric Name="Nitride" Reference="Oxide" ReferenceEdge="Top" Material="Nitride" Thickness="0.4223" /> <!-- flat part, where there is no Metal5 -->
+      <Dielectric Name="AIR" Reference="Nitride" ReferenceEdge="Top" Material="AIR" Thickness="=air_thickness+1.5123" /> <!-- air_thickness counts from the top of the passivation over Metal5 -->
+      <Dielectric Name="Nitride" Reference="Oxide" ReferenceEdge="Top" Material="Nitride" Thickness="0.3777" /> <!-- flat part, where there is no Metal5 -->
       <Dielectric Name="Oxide" Reference="Substrate" ReferenceEdge="Top" Material="Oxide" Thickness="5.3711" /> <!-- planar, up to the bottom of Metal5 -->
       <Dielectric Name="Substrate" Material="Substrate" Thickness="=bulk_thickness" /> <!-- total_thickness minus Oxide and Nitride -->
     </Dielectrics>
     <Layers>
-      <!-- passivation around Metal5: thin oxide (0.07 sides, 0.09 top) counted as nitride (0.3777 sides, 0.54 top) -->
+      <!-- passivation around Metal5: thin oxide (0.07 sides, 0.09 top) counted as nitride (0.4223 sides, 0.54 top) -->
       <Layer Name="Nitride_above_M5" Type="dielectric" Reference="Metal5" ReferenceEdge="Top" Material="Nitride" Layer="900" Zmin="0" Zmax="=0.09+0.54" />
       <Layer Name="Nitride_sides_M5" Type="dielectric" Reference="Metal5" ReferenceEdge="Bottom" Material="Nitride" Layer="901" Zmin="0" Zmax="1.26" />
       <Layer Name="Metal5" Type="conductor" Reference="Substrate" ReferenceEdge="Top" Material="Metal5" Layer="72" Datatype="20" Zmin="5.3711" Zmax="6.6311" />
@@ -56,7 +56,7 @@
       <Layer Name="LI" Type="conductor" Reference="Substrate" ReferenceEdge="Top" Material="LI" Layer="67" Datatype="20" Zmin="0.9361" Zmax="1.0361" />
     </Layers>
     <DerivedLayers>
-      <DerivedLayer Name="M5_oversize" Layer="900" Operation="SIZE" Oversize="=0.07+0.3777">
+      <DerivedLayer Name="M5_oversize" Layer="900" Operation="SIZE" Oversize="=0.07+0.4223">
         <Operand Layer="72" Datatype="20" />
       </DerivedLayer>
       <DerivedLayer Name="M5_nitride_sides" Layer="901" Operation="NOT">
